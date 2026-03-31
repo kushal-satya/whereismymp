@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+
+# Data sources (keep normalized outputs)
+18th_Lok_Sabha_MPs_Geocoded.xlsx - Sheet1.csv
+India MPs Database - Rajya Sabha (2024).csv
+*.xlsx
+

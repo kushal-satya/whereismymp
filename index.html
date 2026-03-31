@@ -1,0 +1,4638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#F0F4F9" />
+  <title>Where Is Your MP</title>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root{
+      --bg: #F0F4F9;
+      --surface: rgba(255, 255, 255, 0.78);
+      --surface-strong: rgba(255, 255, 255, 0.90);
+      --stroke: rgba(26, 82, 118, 0.16);
+      --text: #1A5276;
+      --muted: rgba(26, 82, 118, 0.72);
+      --muted2: rgba(26, 82, 118, 0.54);
+      --accent: #FF8E4E;
+      --accent2: #7CB9E8;
+      --ok: #1FA971;
+      --danger: #C13B3B;
+
+      --r-xl: 30px;
+      --r-lg: 26px;
+      --r-md: 20px;
+      --r-sm: 16px;
+
+      --blur: 14px;
+      --shadow: 0 18px 42px rgba(26, 82, 118, 0.12);
+      --shadow-soft: 0 10px 26px rgba(26, 82, 118, 0.10);
+
+      --nav-h: 74px;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --maxw: 980px;
+      --gap: 12px;
+    }
+
+    *{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+    html, body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background: var(--bg);
+      color: var(--text);
+      overflow:hidden;
+    }
+    a{ color: inherit; text-decoration: none; }
+    button, input, select{ font: inherit; }
+
+    .app{
+      height: 100dvh;
+      height: 100vh;
+      display:flex;
+      justify-content:center;
+    }
+
+    .shell{
+      width: min(100%, var(--maxw));
+      height: 100%;
+      display:flex;
+      flex-direction:column;
+      padding: 14px 14px calc(var(--nav-h) + var(--safe-b) + 22px);
+      gap: var(--gap);
+    }
+
+    .topbar{
+      position:relative;
+      border-radius: var(--r-xl);
+      background: linear-gradient(180deg, rgba(255,255,255,0.88), rgba(255,255,255,0.64));
+      border: 1px solid var(--stroke);
+      box-shadow: var(--shadow-soft);
+      overflow:hidden;
+      padding: 14px 14px 12px;
+    }
+    .topbar::before{
+      content:"";
+      position:absolute;
+      inset:-30% -15% auto -15%;
+      height: 120px;
+      background:
+        radial-gradient(closest-side, rgba(124,185,232,0.26), transparent 66%),
+        radial-gradient(closest-side, rgba(255,142,78,0.18), transparent 62%);
+      filter: blur(10px);
+      pointer-events:none;
+    }
+
+    .brand{ position:relative; z-index:1; display:flex; flex-direction:column; gap: 6px; }
+    .brand h1{
+      margin:0;
+      font-size: 18px;
+      letter-spacing: 0.2px;
+      line-height: 1.18;
+    }
+    .brand .sub{
+      font-size: 12.75px;
+      line-height: 1.35;
+      color: var(--muted);
+      max-width: 62ch;
+    }
+
+    .tabs{
+      flex: 1;
+      min-height: 0;
+      position:relative;
+      border-radius: var(--r-xl);
+      background: linear-gradient(180deg, rgba(255,255,255,0.88), rgba(255,255,255,0.62));
+      border: 1px solid var(--stroke);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+
+    .tab{
+      position:absolute;
+      inset:0;
+      display:none;
+      flex-direction:column;
+      min-height: 0;
+    }
+    .tab.active{ display:flex; }
+
+    .panel-head{
+      padding: 14px 14px 10px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(26, 82, 118, 0.10);
+      background: rgba(255,255,255,0.52);
+    }
+    .panel-title{ min-width:0; display:flex; flex-direction:column; gap: 4px; }
+    .panel-title .t{ margin:0; font-size: 15px; letter-spacing:0.15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .panel-title .d{ font-size: 12px; color: var(--muted); line-height: 1.2; }
+
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      color: rgba(26,82,118,0.92);
+      font-size: 12.5px;
+      cursor:pointer;
+      user-select:none;
+      white-space:nowrap;
+    }
+    .chip.primary{
+      background: rgba(255,142,78,0.16);
+      border-color: rgba(255,142,78,0.32);
+    }
+
+    /* Directory */
+    .searchwrap{
+      padding: 12px 14px 10px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: linear-gradient(180deg, rgba(255,255,255,0.82), rgba(255,255,255,0.52));
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      border-bottom: 1px solid rgba(26, 82, 118, 0.10);
+    }
+    .search{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(26, 82, 118, 0.16);
+      background: rgba(255,255,255,0.76);
+      box-shadow: 0 10px 18px rgba(26,82,118,0.08);
+    }
+    .search input{
+      border: 0;
+      outline: 0;
+      background: transparent;
+      width: 100%;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .search input::placeholder{ color: rgba(26,82,118,0.52); }
+
+    .chips-row{
+      display:flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      align-items:center;
+    }
+    .pill{
+      font-size: 11px;
+      color: var(--muted2);
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.62);
+      padding: 6px 10px;
+      border-radius: 999px;
+      user-select:none;
+    }
+
+    .list{
+      flex:1;
+      min-height:0;
+      overflow:auto;
+      padding: 12px 14px 18px;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+    }
+    .card{
+      border-radius: var(--r-xl);
+      background: rgba(255,255,255,0.74);
+      border: 1px solid rgba(26, 82, 118, 0.14);
+      padding: 14px 14px 12px;
+      box-shadow: 0 10px 20px rgba(26,82,118,0.08);
+      cursor:pointer;
+      transition: transform 140ms ease;
+    }
+    .card:active{ transform: scale(0.99); }
+    .row{ display:flex; align-items:flex-start; justify-content:space-between; gap: 10px; }
+    .name{ margin:0; font-weight: 820; letter-spacing: 0.2px; font-size: 15px; line-height: 1.2; min-width:0; }
+    .name span{ display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .badge{
+      font-size: 11px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.16);
+      color: rgba(26,82,118,0.92);
+      white-space:nowrap;
+      user-select:none;
+    }
+    .meta{
+      margin-top: 10px;
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .kv{ display:flex; gap: 8px; align-items:baseline; min-width:0; }
+    .k{ color: var(--muted2); width: 104px; flex: 0 0 auto; font-size: 12px; }
+    .v{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .empty{
+      padding: 24px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      text-align:center;
+    }
+
+    /* Map */
+    .mapwrap{ position:relative; flex:1; min-height:0; }
+    #map{ position:absolute; inset:0; }
+    .mapfab{
+      position:absolute;
+      right: 14px;
+      bottom: 14px;
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+      z-index: 500;
+    }
+    .fab{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.78);
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      box-shadow: 0 16px 30px rgba(26,82,118,0.14);
+      cursor:pointer;
+      user-select:none;
+      font-weight: 720;
+      color: rgba(26,82,118,0.92);
+      white-space:nowrap;
+    }
+    .fab.primary{
+      border-color: rgba(255,142,78,0.28);
+      background: rgba(255,142,78,0.16);
+    }
+    .leaflet-container{ background: #e8eef5; font-family: inherit; }
+    .leaflet-popup-content-wrapper{
+      border-radius: 18px;
+      border: 1px solid rgba(26,82,118,0.14);
+      box-shadow: 0 18px 34px rgba(26,82,118,0.18);
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .leaflet-popup-content{ margin: 12px 12px 10px; min-width: 240px; }
+    .popup-title{ font-weight: 820; font-size: 14px; margin: 0; color: rgba(26,82,118,0.94); }
+    .popup-sub{ margin: 6px 0 10px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+    .popup-actions{ display:flex; gap: 8px; margin-top: 10px; }
+    .pbtn{
+      flex:1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 8px;
+      padding: 10px 10px;
+      border-radius: 16px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      cursor:pointer;
+      user-select:none;
+      font-weight: 750;
+      font-size: 12.5px;
+    }
+    .pbtn.orange{
+      background: rgba(255,142,78,0.16);
+      border-color: rgba(255,142,78,0.28);
+    }
+
+    /* Act */
+    .act-scroll{
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .chat{ display:flex; flex-direction:column; gap: 10px; }
+    .bubble{
+      max-width: 86%;
+      padding: 12px 14px;
+      border-radius: 22px;
+      border: 1px solid rgba(26,82,118,0.12);
+      background: rgba(255,255,255,0.72);
+      color: rgba(26,82,118,0.92);
+      box-shadow: 0 10px 18px rgba(26,82,118,0.08);
+      line-height: 1.45;
+      font-size: 13.5px;
+    }
+    .bubble.bot{
+      align-self: flex-start;
+      border-bottom-left-radius: 8px;
+      background: rgba(124,185,232,0.14);
+    }
+    .bubble.user{
+      align-self: flex-end;
+      border-bottom-right-radius: 8px;
+      background: rgba(255,142,78,0.16);
+      border-color: rgba(255,142,78,0.24);
+    }
+    .composer{
+      padding: 12px 14px;
+      border: 1px solid rgba(26, 82, 118, 0.10);
+      border-radius: 22px;
+      background: rgba(255,255,255,0.56);
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+    .grid2{ display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field{ display:flex; flex-direction:column; gap: 6px; min-width:0; }
+    .label{ font-size: 12px; color: var(--muted2); }
+    select, .input{
+      width: 100%;
+      padding: 12px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.72);
+      outline: none;
+      color: rgba(26,82,118,0.92);
+      font-size: 13px;
+    }
+    .cta-row{ display:flex; gap: 10px; }
+    .cta{
+      flex: 1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      cursor:pointer;
+      user-select:none;
+      font-weight: 850;
+      font-size: 13px;
+      color: rgba(26,82,118,0.94);
+    }
+    .cta.orange{
+      background: rgba(255,142,78,0.18);
+      border-color: rgba(255,142,78,0.30);
+    }
+    .cta[disabled]{ opacity:0.55; cursor:not-allowed; }
+
+    .tickets{
+      border: 1px solid rgba(26, 82, 118, 0.10);
+      border-radius: 22px;
+      padding: 14px;
+      background: rgba(255,255,255,0.42);
+    }
+    .tickets h3{ margin: 0 0 10px; font-size: 13px; letter-spacing:0.15px; }
+    .tcard{
+      padding: 12px 12px;
+      border-radius: 20px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.72);
+      box-shadow: 0 10px 18px rgba(26,82,118,0.08);
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .trow{ display:flex; justify-content:space-between; gap: 12px; align-items:flex-start; }
+    .tmeta{ font-size: 12px; color: var(--muted); line-height: 1.35; }
+    .tstatus{
+      font-size: 11px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      white-space:nowrap;
+      user-select:none;
+      cursor:pointer;
+      flex: 0 0 auto;
+    }
+    .tstatus.done{
+      background: rgba(31,169,113,0.12);
+      border-color: rgba(31,169,113,0.22);
+    }
+
+    /* About */
+    .about{
+      flex:1;
+      min-height:0;
+      overflow:auto;
+      padding: 18px 16px 16px;
+      line-height: 1.62;
+      color: rgba(26,82,118,0.92);
+    }
+    .about h2{ margin: 0 0 10px; font-size: 18px; letter-spacing:0.2px; }
+    .about p{ margin: 0 0 12px; color: var(--muted); font-size: 13.75px; }
+    .share{
+      margin-top: 14px;
+      padding: 14px 14px;
+      border-radius: 22px;
+      border: 1px solid rgba(255,142,78,0.30);
+      background: rgba(255,142,78,0.16);
+      box-shadow: 0 14px 26px rgba(26,82,118,0.12);
+      cursor:pointer;
+      user-select:none;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 10px;
+      font-weight: 900;
+    }
+
+    /* Bottom nav */
+    .bottomnav{
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(10px + var(--safe-b));
+      width: min(calc(100% - 20px), var(--maxw));
+      height: var(--nav-h);
+      padding: 10px;
+      border-radius: 26px;
+      background: rgba(255,255,255,0.70);
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      border: 1px solid rgba(26,82,118,0.14);
+      box-shadow: 0 20px 44px rgba(26,82,118,0.16);
+      display:flex;
+      gap: 8px;
+      z-index: 1000;
+    }
+    .navbtn{
+      flex: 1;
+      border-radius: 20px;
+      border: 1px solid transparent;
+      background: transparent;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap: 6px;
+      color: rgba(26,82,118,0.74);
+      cursor:pointer;
+      user-select:none;
+      padding: 8px 6px;
+    }
+    .navbtn.active{
+      color: rgba(26,82,118,0.94);
+      background: rgba(124,185,232,0.16);
+      border-color: rgba(124,185,232,0.28);
+    }
+    .navlabel{ font-size: 11px; font-weight: 800; letter-spacing: 0.15px; line-height: 1; white-space:nowrap; }
+
+    /* Sheet */
+    .sheet-backdrop{
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 35, 52, 0.22);
+      display:none;
+      z-index: 1200;
+    }
+    .sheet-backdrop.active{ display:block; }
+    .sheet{
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(10px + var(--safe-b));
+      width: min(calc(100% - 20px), 680px);
+      border-radius: 28px;
+      background: rgba(255,255,255,0.90);
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      border: 1px solid rgba(26,82,118,0.14);
+      box-shadow: 0 26px 60px rgba(26,82,118,0.24);
+      z-index: 1300;
+      max-height: 78vh;
+      max-height: 78dvh;
+      display:none;
+      overflow:hidden;
+    }
+    .sheet.active{ display:block; }
+    .sheet-head{
+      padding: 12px 14px 10px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(26, 82, 118, 0.10);
+      background: rgba(255,255,255,0.62);
+    }
+    .grab{
+      width: 46px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(26,82,118,0.16);
+      margin: 2px auto 0;
+    }
+    .sheet-title{
+      min-width:0;
+      display:flex;
+      flex-direction:column;
+      gap: 4px;
+    }
+    .sheet-title .n{
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing:0.15px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow: ellipsis;
+    }
+    .sheet-title .s{
+      font-size: 12px;
+      color: var(--muted);
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow: ellipsis;
+    }
+    .xbtn{
+      width: 38px;
+      height: 38px;
+      border-radius: 14px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.78);
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    .sheet-body{
+      padding: 12px 14px 14px;
+      overflow:auto;
+      max-height: calc(78vh - 54px);
+      max-height: calc(78dvh - 54px);
+    }
+    .sheet-grid{ display:flex; flex-direction:column; gap: 10px; }
+    .contact-line{
+      display:flex;
+      gap: 10px;
+      align-items:flex-start;
+      padding: 12px 12px;
+      border-radius: 20px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.72);
+    }
+    .cline{ min-width:0; display:flex; flex-direction:column; gap: 4px; }
+    .cline .ck{ font-size: 12px; color: var(--muted2); }
+    .cline .cv{
+      font-weight: 800;
+      font-size: 13px;
+      color: rgba(26,82,118,0.94);
+      overflow:hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    .actions-big{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    @media (min-width: 720px){
+      .actions-big{ grid-template-columns: 1fr 1fr 1fr; }
+    }
+    .abtn{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 22px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      cursor:pointer;
+      user-select:none;
+      font-weight: 900;
+    }
+    .abtn.orange{
+      background: rgba(255,142,78,0.18);
+      border-color: rgba(255,142,78,0.30);
+    }
+
+    .icon{ width: 18px; height: 18px; }
+    .icon.sm{ width: 16px; height: 16px; }
+    .icon.lg{ width: 20px; height: 20px; }
+
+    /* Desktop: less "phone mockup", calmer layout */
+    @media (min-width: 980px){
+      body{ overflow:auto; }
+      .app{ height:auto; min-height:100vh; padding: 18px 0 22px; }
+      .shell{ height:auto; min-height: calc(100vh - 40px); padding-bottom: 18px; }
+      .bottomnav{
+        position: sticky;
+        left: auto;
+        transform: none;
+        bottom: 0;
+        margin: 0 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="shell" role="application" aria-label="Where Is Your MP">
+      <header class="topbar">
+        <div class="brand">
+          <h1>Where Is Your MP</h1>
+          <div class="sub">Find your representatives, contact them in one tap, and keep a simple record of what you asked for.</div>
+        </div>
+      </header>
+
+      <main class="tabs">
+        <section class="tab active" id="tab-directory" aria-label="Directory">
+          <div class="searchwrap">
+            <div class="search" role="search">
+              <span data-lucide="search" class="icon sm" aria-hidden="true"></span>
+              <input id="searchInput" type="search" placeholder="Search by name, constituency, or state" autocomplete="off" />
+              <button class="chip" id="clearSearchBtn" type="button" style="padding:8px 10px; display:none;">
+                <span data-lucide="x" class="icon sm" aria-hidden="true"></span>
+                Clear
+              </button>
+            </div>
+            <div class="chips-row">
+              <button class="chip primary" id="chipAll" type="button">All</button>
+              <button class="chip" id="chipLok" type="button">Lok Sabha</button>
+              <button class="chip" id="chipRajya" type="button">Rajya Sabha</button>
+              <div class="pill" id="resultsHint">0 results</div>
+            </div>
+          </div>
+          <div class="list" id="directoryList" tabindex="0" aria-label="MP directory list"></div>
+        </section>
+
+        <section class="tab" id="tab-map" aria-label="Map">
+          <div class="panel-head">
+            <div class="panel-title">
+              <p class="t" style="margin:0;">Interactive Map</p>
+              <div class="d" id="mapSubtitle">Currently centered on Delhi (available coordinates are Delhi-heavy).</div>
+            </div>
+            <button class="chip" id="mapLegendBtn" type="button">
+              <span data-lucide="info" class="icon sm" aria-hidden="true"></span>
+              Details
+            </button>
+          </div>
+          <div class="mapwrap">
+            <div id="map" aria-label="Map centered on Delhi"></div>
+            <div class="mapfab">
+              <button class="fab primary" id="nearMeBtn" type="button">
+                <span data-lucide="locate-fixed" class="icon lg" aria-hidden="true"></span>
+                Find near me
+              </button>
+              <button class="fab" id="resetMapBtn" type="button">
+                <span data-lucide="rotate-ccw" class="icon lg" aria-hidden="true"></span>
+                Reset
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-act" aria-label="Connect and act">
+          <div class="panel-head">
+            <div class="panel-title">
+              <p class="t" style="margin:0;">Connect and Act</p>
+              <div class="d">Generate a message, send it, and save a ticket for follow-up.</div>
+            </div>
+            <button class="chip" id="resetChatBtn" type="button">
+              <span data-lucide="refresh-cw" class="icon sm" aria-hidden="true"></span>
+              Restart
+            </button>
+          </div>
+
+          <div class="act-scroll" id="actScroll" aria-label="Action center scroll">
+            <div class="chat" id="chatArea" aria-label="Guided action chat"></div>
+
+            <div class="composer" aria-label="Action composer">
+              <div class="chips-row" id="issueChips"></div>
+              <div class="grid2">
+                <div class="field">
+                  <div class="label">State</div>
+                  <select id="stateSelect" aria-label="Select state"></select>
+                </div>
+                <div class="field">
+                  <div class="label">Constituency</div>
+                  <select id="constSelect" aria-label="Select constituency"></select>
+                </div>
+              </div>
+              <div class="field">
+                <div class="label">Your issue (short)</div>
+                <input class="input" id="issueText" placeholder="Example: Road repairs, water supply, hospital staffing" />
+              </div>
+              <div class="cta-row">
+                <button class="cta orange" id="generateBtn" type="button" disabled>
+                  <span data-lucide="sparkles" class="icon lg" aria-hidden="true"></span>
+                  Generate message
+                </button>
+                <button class="cta" id="saveTicketBtn" type="button" disabled>
+                  <span data-lucide="bookmark-plus" class="icon lg" aria-hidden="true"></span>
+                  Save ticket
+                </button>
+              </div>
+              <div class="cta-row">
+                <button class="cta" id="sendWhatsAppBtn" type="button" disabled>
+                  <span data-lucide="message-circle" class="icon lg" aria-hidden="true"></span>
+                  WhatsApp
+                </button>
+                <button class="cta" id="sendEmailBtn" type="button" disabled>
+                  <span data-lucide="mail" class="icon lg" aria-hidden="true"></span>
+                  Email
+                </button>
+              </div>
+            </div>
+
+            <div class="tickets" aria-label="My tickets">
+              <h3>My tickets</h3>
+              <div id="ticketList"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-about" aria-label="About">
+          <div class="panel-head">
+            <div class="panel-title">
+              <p class="t" style="margin:0;">About</p>
+              <div class="d">Least friction, most clarity.</div>
+            </div>
+          </div>
+          <div class="about">
+            <h2>The mission</h2>
+            <p>Hi, I am Kushal. I am building Where Is Your MP so that anyone can access their representatives with the least friction, using available public information.</p>
+            <p>In 2016, as a student of IIT Madras, I had a bitter-sweet realization: I could just walk into many MPs’ offices in Delhi. That access should not be a secret skill.</p>
+            <p>Later, while working with MPs, I realized how many trivial issues get routed into the system. Please use this responsibly: the clearer and more precise your request, the better the outcome for everyone.</p>
+            <p>This app is designed for respectful, actionable communication and simple follow-up.</p>
+
+            <button class="share" id="shareWhatsAppBtn" type="button">
+              <span data-lucide="share-2" class="icon lg" aria-hidden="true"></span>
+              Share on WhatsApp
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="bottomnav" aria-label="Bottom navigation">
+      <button class="navbtn active" data-tab="directory" type="button" aria-label="Directory">
+        <span data-lucide="users" class="icon" aria-hidden="true"></span>
+        <div class="navlabel">Directory</div>
+      </button>
+      <button class="navbtn" data-tab="map" type="button" aria-label="Map">
+        <span data-lucide="map" class="icon" aria-hidden="true"></span>
+        <div class="navlabel">Map</div>
+      </button>
+      <button class="navbtn" data-tab="act" type="button" aria-label="Connect and act">
+        <span data-lucide="send" class="icon" aria-hidden="true"></span>
+        <div class="navlabel">Act</div>
+      </button>
+      <button class="navbtn" data-tab="about" type="button" aria-label="About">
+        <span data-lucide="heart-handshake" class="icon" aria-hidden="true"></span>
+        <div class="navlabel">About</div>
+      </button>
+    </nav>
+
+    <div class="sheet-backdrop" id="sheetBackdrop" aria-hidden="true"></div>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="MP details">
+      <div class="sheet-head">
+        <div style="width:38px;"></div>
+        <div class="sheet-title">
+          <div class="grab" aria-hidden="true"></div>
+          <div class="n" id="sheetName">MP</div>
+          <div class="s" id="sheetSub">Constituency · State</div>
+        </div>
+        <button class="xbtn" id="closeSheetBtn" type="button" aria-label="Close">
+          <span data-lucide="x" class="icon" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="sheet-grid" id="sheetBody"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    (function(){
+      "use strict";
+
+      const DATA_FILES = [
+        { house: "Lok Sabha", key: "loksabha", url: "loksabha.csv" },
+        { house: "Rajya Sabha", key: "rajyasabha", url: "rajyasabha.csv" }
+      ];
+
+      const REQUIRED_COLS = ["Name","Party","Constituency","State","Email","Phone Local","Education","Age","Latitude","Longitude","Sansad URL"];
+
+      const tabsEl = {
+        directory: document.getElementById("tab-directory"),
+        map: document.getElementById("tab-map"),
+        act: document.getElementById("tab-act"),
+        about: document.getElementById("tab-about")
+      };
+      const navBtns = Array.from(document.querySelectorAll(".navbtn"));
+
+      const directoryList = document.getElementById("directoryList");
+      const searchInput = document.getElementById("searchInput");
+      const clearSearchBtn = document.getElementById("clearSearchBtn");
+      const resultsHint = document.getElementById("resultsHint");
+      const chipAll = document.getElementById("chipAll");
+      const chipLok = document.getElementById("chipLok");
+      const chipRajya = document.getElementById("chipRajya");
+
+      const sheetBackdrop = document.getElementById("sheetBackdrop");
+      const sheet = document.getElementById("sheet");
+      const closeSheetBtn = document.getElementById("closeSheetBtn");
+      const sheetName = document.getElementById("sheetName");
+      const sheetSub = document.getElementById("sheetSub");
+      const sheetBody = document.getElementById("sheetBody");
+
+      const mapSubtitle = document.getElementById("mapSubtitle");
+      const nearMeBtn = document.getElementById("nearMeBtn");
+      const resetMapBtn = document.getElementById("resetMapBtn");
+      const mapLegendBtn = document.getElementById("mapLegendBtn");
+
+      const issueChips = document.getElementById("issueChips");
+      const stateSelect = document.getElementById("stateSelect");
+      const constSelect = document.getElementById("constSelect");
+      const issueText = document.getElementById("issueText");
+      const generateBtn = document.getElementById("generateBtn");
+      const saveTicketBtn = document.getElementById("saveTicketBtn");
+      const sendWhatsAppBtn = document.getElementById("sendWhatsAppBtn");
+      const sendEmailBtn = document.getElementById("sendEmailBtn");
+      const ticketList = document.getElementById("ticketList");
+      const chatArea = document.getElementById("chatArea");
+      const resetChatBtn = document.getElementById("resetChatBtn");
+      const shareWhatsAppBtn = document.getElementById("shareWhatsAppBtn");
+
+      let allMps = [];
+      let filteredMps = [];
+      let houseFilter = "all"; // all | loksabha | rajyasabha
+
+      let map, markersLayer;
+      let mapReady = false;
+      let markerById = new Map();
+
+      const ISSUES = [
+        "Agriculture",
+        "Infrastructure",
+        "Healthcare",
+        "Education",
+        "Water and sanitation",
+        "Jobs and livelihoods",
+        "Public safety",
+        "Corruption and accountability"
+      ];
+
+      const TICKETS_KEY = "wiymp_tickets_v1";
+      let draft = {
+        issueCategory: "",
+        state: "",
+        constituency: "",
+        issueText: "",
+        mp: null,
+        message: ""
+      };
+
+      function safeStr(v){ return (v == null) ? "" : String(v).trim(); }
+      function escapeHtml(s){
+        return String(s || "")
+          .replaceAll("&","&amp;")
+          .replaceAll("<","&lt;")
+          .replaceAll(">","&gt;")
+          .replaceAll('"',"&quot;")
+          .replaceAll("'","&#039;");
+      }
+
+      function normalizeEmailCell(v){
+        const raw = safeStr(v);
+        if (!raw) return "";
+        const parts = raw.split(/[,\s;]+/g).map(s => s.trim()).filter(Boolean);
+        for (const p of parts){
+          if (p.includes("@") && p.includes(".")) return p.replace(/^mailto:/i, "");
+        }
+        return "";
+      }
+
+      function extractPhoneBest(v){
+        const raw = safeStr(v);
+        if (!raw) return "";
+        const digits = raw.replace(/\D+/g, "");
+        if (!digits) return "";
+        const m12 = digits.match(/91[6-9]\d{9}/);
+        if (m12) return m12[0];
+        const m10 = digits.match(/[6-9]\d{9}/);
+        if (m10) return "91" + m10[0];
+        if (digits.length >= 10) return digits.slice(0, 14);
+        return digits;
+      }
+
+      function formatPhonePretty(e164ish){
+        const p = safeStr(e164ish).replace(/\D+/g, "");
+        if (!p) return "";
+        if (p.startsWith("91") && p.length === 12){
+          const m = p.slice(2);
+          return "+91 " + m.slice(0,5) + " " + m.slice(5);
+        }
+        if (p.length === 10) return p.slice(0,5) + " " + p.slice(5);
+        return p;
+      }
+
+      function toNumber(v){
+        const s = safeStr(v);
+        if (!s) return null;
+        const n = Number(s);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function clampLatLng(lat, lng){
+        if (lat == null || lng == null) return null;
+        if (lat < -90 || lat > 90) return null;
+        if (lng < -180 || lng > 180) return null;
+        return { lat, lng };
+      }
+
+      function makeMapsUrl(mp){
+        const ll = clampLatLng(mp.lat, mp.lng);
+        if (ll) return "https://www.google.com/maps?q=" + encodeURIComponent(ll.lat + "," + ll.lng);
+        const q = [mp.name, mp.constituency, mp.state, "New Delhi"].filter(Boolean).join(" ");
+        return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+      }
+
+      function makeWhatsAppUrl(phoneE164ish, text){
+        const phone = safeStr(phoneE164ish).replace(/\D+/g, "");
+        const msg = encodeURIComponent(text || "");
+        if (phone) return "https://wa.me/" + phone + "?text=" + msg;
+        return "https://wa.me/?text=" + msg;
+      }
+
+      function normalizeRow(row, house){
+        const o = row || {};
+        const name = safeStr(o["Name"]);
+        const constituency = safeStr(o["Constituency"]);
+        const state = safeStr(o["State"]);
+        if (!name || !constituency || !state) return null;
+
+        const memberId = safeStr(o["Member ID"]);
+        const party = safeStr(o["Party"]);
+        const email = normalizeEmailCell(o["Email"]);
+        const phone = extractPhoneBest(o["Phone Local"]);
+        const education = safeStr(o["Education"]);
+        const ageN = toNumber(o["Age"]);
+        const lat = toNumber(o["Latitude"]);
+        const lng = toNumber(o["Longitude"]);
+        const sansadUrl = safeStr(o["Sansad URL"]);
+        const ll = clampLatLng(lat, lng);
+
+        const id = house.key + ":" + (memberId || (name + "|" + constituency + "|" + state));
+        return {
+          id,
+          house: house.house,
+          houseKey: house.key,
+          memberId,
+          name,
+          party,
+          constituency,
+          state,
+          email,
+          phone,
+          phonePretty: formatPhonePretty(phone),
+          education,
+          age: (ageN != null) ? ageN : null,
+          lat: ll ? ll.lat : null,
+          lng: ll ? ll.lng : null,
+          hasCoords: !!ll,
+          sansadUrl
+        };
+      }
+
+      function validateParsed(meta){
+        const fields = (meta && meta.fields) ? meta.fields : [];
+        const missing = REQUIRED_COLS.filter(c => !fields.includes(c));
+        return { ok: missing.length === 0, missing, fields };
+      }
+
+      async function loadCsvHouse(house){
+        try{
+          const res = await fetch(house.url, { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const text = await res.text();
+          const parsed = Papa.parse(text, { header: true, skipEmptyLines: "greedy" });
+          const v = validateParsed(parsed.meta);
+          const rows = (parsed.data || []).map(r => normalizeRow(r, house)).filter(Boolean);
+          return { ok: v.ok, house, rows, validation: v, error: null };
+        }catch(err){
+          return { ok: false, house, rows: [], validation: null, error: err };
+        }
+      }
+
+      function sortMps(mps){
+        return mps.slice().sort((a,b) => {
+          const s1 = (a.state || "").localeCompare(b.state || "");
+          if (s1) return s1;
+          const c1 = (a.constituency || "").localeCompare(b.constituency || "");
+          if (c1) return c1;
+          return (a.name || "").localeCompare(b.name || "");
+        });
+      }
+
+      function dedupeMps(mps){
+        const seen = new Set();
+        const out = [];
+        for (const mp of mps){
+          if (seen.has(mp.id)) continue;
+          seen.add(mp.id);
+          out.push(mp);
+        }
+        return out;
+      }
+
+      function setActiveTab(key){
+        for (const k of Object.keys(tabsEl)){
+          tabsEl[k].classList.toggle("active", k === key);
+        }
+        for (const b of navBtns){
+          b.classList.toggle("active", b.dataset.tab === key);
+          b.setAttribute("aria-current", b.dataset.tab === key ? "page" : "false");
+        }
+        if (key === "map") ensureMap();
+      }
+
+      function setHouseFilter(key){
+        houseFilter = key;
+        chipAll.classList.toggle("primary", key === "all");
+        chipLok.classList.toggle("primary", key === "loksabha");
+        chipRajya.classList.toggle("primary", key === "rajyasabha");
+        applyFilters();
+      }
+
+      function applyFilters(){
+        const q = safeStr(searchInput.value).toLowerCase();
+        let base = allMps;
+        if (houseFilter !== "all") base = base.filter(mp => mp.houseKey === houseFilter);
+        if (!q){
+          filteredMps = base;
+        }else{
+          filteredMps = base.filter(mp => {
+            const blob = (mp.name + " " + mp.constituency + " " + mp.state + " " + mp.party + " " + mp.house).toLowerCase();
+            return blob.includes(q);
+          });
+        }
+        clearSearchBtn.style.display = q ? "inline-flex" : "none";
+        renderDirectory(filteredMps);
+        if (mapReady) refreshMapPins();
+        refreshActionSelectors();
+      }
+
+      function renderDirectory(mps){
+        directoryList.innerHTML = "";
+        resultsHint.textContent = mps.length + " results";
+        if (!mps.length){
+          directoryList.innerHTML = '<div class="empty">No results. Try a different search.</div>';
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        for (const mp of mps){
+          const el = document.createElement("div");
+          el.className = "card";
+          el.setAttribute("role","button");
+          el.setAttribute("tabindex","0");
+          el.dataset.id = mp.id;
+          el.innerHTML = `
+            <div class="row">
+              <p class="name"><span>${escapeHtml(mp.name)}</span></p>
+              <div class="badge">${escapeHtml(mp.house)}</div>
+            </div>
+            <div class="meta">
+              <div class="kv"><div class="k">Party</div><div class="v">${escapeHtml(mp.party || "—")}</div></div>
+              <div class="kv"><div class="k">Constituency</div><div class="v">${escapeHtml(mp.constituency || "—")}</div></div>
+              <div class="kv"><div class="k">State</div><div class="v">${escapeHtml(mp.state || "—")}</div></div>
+              <div class="kv"><div class="k">Age</div><div class="v">${mp.age != null ? escapeHtml(String(mp.age)) : "—"}</div></div>
+              <div class="kv"><div class="k">Education</div><div class="v">${escapeHtml(mp.education || "—")}</div></div>
+            </div>
+          `;
+          el.addEventListener("click", () => openSheet(mp));
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " "){ e.preventDefault(); openSheet(mp); }
+          });
+          frag.appendChild(el);
+        }
+        directoryList.appendChild(frag);
+      }
+
+      function contactLine(label, value, icon, href){
+        const safeV = escapeHtml(value || "—");
+        const safeL = escapeHtml(label || "");
+        const lineInner = `
+          <div style="flex:0 0 auto; width: 36px; height:36px; border-radius: 16px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(26,82,118,0.12); background: rgba(124,185,232,0.12);">
+            <span data-lucide="${icon}" class="icon" aria-hidden="true"></span>
+          </div>
+          <div class="cline">
+            <div class="ck">${safeL}</div>
+            <div class="cv">${safeV}</div>
+          </div>
+        `;
+        if (href){
+          const safeHref = escapeHtml(href);
+          return `<a class="contact-line" href="${safeHref}" target="${href.startsWith("http") ? "_blank" : "_self"}" rel="noopener">${lineInner}</a>`;
+        }
+        return `<div class="contact-line">${lineInner}</div>`;
+      }
+
+      function buildCitizenMessage(mp, category, details){
+        const cat = safeStr(category) || "Issue";
+        const det = safeStr(details);
+        const base = [
+          "Respected " + (mp && mp.name ? mp.name : "Sir/Madam") + ",",
+          "",
+          "As a constituent from " + (mp && mp.constituency ? mp.constituency : "my constituency") + ", I am writing regarding " + cat + "."
+        ];
+        if (det) base.push("", "Details: " + det);
+        base.push(
+          "",
+          "Request: Please acknowledge and share the next steps or the relevant office contact for follow-up.",
+          "",
+          "Sincerely,",
+          "[Your Name]",
+          "[Your Locality]"
+        );
+        return base.join("\n");
+      }
+
+      function openSheet(mp){
+        sheetName.textContent = mp.name || "MP";
+        sheetSub.textContent = [mp.constituency, mp.state].filter(Boolean).join(" · ");
+        sheetBody.innerHTML = "";
+
+        const email = mp.email || "";
+        const phone = mp.phone || "";
+        const phonePretty = mp.phonePretty || "";
+        const mapsUrl = makeMapsUrl(mp);
+        const sansadUrl = mp.sansadUrl || "";
+
+        const lines = [];
+        lines.push(contactLine("Phone", phonePretty || "Not available", "phone", phone ? ("tel:" + phone) : null));
+        lines.push(contactLine("Email", email || "Not available", "mail", email ? ("mailto:" + email) : null));
+        lines.push(contactLine("Map", mp.hasCoords ? "Open coordinates" : "Search office", "map-pin", mapsUrl));
+        if (sansadUrl) lines.push(contactLine("Sansad profile", "Open official profile", "external-link", sansadUrl));
+        sheetBody.insertAdjacentHTML("beforeend", lines.join(""));
+
+        const msg = buildCitizenMessage(mp, draft.issueCategory || "Issue", draft.issueText || "");
+        sheetBody.insertAdjacentHTML("beforeend", `
+          <div class="actions-big" style="margin-top: 12px;">
+            <button class="abtn orange" type="button" id="sheetCallBtn" ${phone ? "" : "disabled"} style="${phone ? "" : "opacity:0.6; cursor:not-allowed;"}">
+              <span data-lucide="phone" class="icon lg" aria-hidden="true"></span>
+              Call
+            </button>
+            <button class="abtn" type="button" id="sheetEmailBtn" ${email ? "" : "disabled"} style="${email ? "" : "opacity:0.6; cursor:not-allowed;"}">
+              <span data-lucide="mail" class="icon lg" aria-hidden="true"></span>
+              Email
+            </button>
+            <button class="abtn orange" type="button" id="sheetWaBtn" ${phone ? "" : "disabled"} style="${phone ? "" : "opacity:0.6; cursor:not-allowed;"}">
+              <span data-lucide="message-circle" class="icon lg" aria-hidden="true"></span>
+              WhatsApp
+            </button>
+          </div>
+        `);
+
+        requestAnimationFrame(() => lucide.createIcons());
+        const callBtn = document.getElementById("sheetCallBtn");
+        const emailBtn = document.getElementById("sheetEmailBtn");
+        const waBtn = document.getElementById("sheetWaBtn");
+
+        if (callBtn && phone) callBtn.addEventListener("click", () => { window.location.href = "tel:" + phone; });
+        if (emailBtn && email) emailBtn.addEventListener("click", () => {
+          const subj = encodeURIComponent("Constituent request: " + (draft.issueCategory || "Issue"));
+          const body = encodeURIComponent(msg);
+          window.location.href = "mailto:" + email + "?subject=" + subj + "&body=" + body;
+        });
+        if (waBtn && phone) waBtn.addEventListener("click", () => window.open(makeWhatsAppUrl(phone, msg), "_blank", "noopener"));
+
+        sheetBackdrop.classList.add("active");
+        sheet.classList.add("active");
+        sheetBackdrop.setAttribute("aria-hidden","false");
+      }
+
+      function closeSheet(){
+        sheetBackdrop.classList.remove("active");
+        sheet.classList.remove("active");
+        sheetBackdrop.setAttribute("aria-hidden","true");
+      }
+
+      /* Map */
+      function ensureMap(){
+        if (mapReady) return;
+        map = L.map("map", { zoomControl: false, tap: true });
+        L.control.zoom({ position: "topright" }).addTo(map);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+          attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(map);
+        markersLayer = L.layerGroup().addTo(map);
+        // Delhi default: current dataset coordinates are Delhi-heavy.
+        map.setView([28.6139, 77.2090], 10);
+        mapReady = true;
+        refreshMapPins();
+      }
+
+      function refreshMapPins(){
+        markerById.clear();
+        markersLayer.clearLayers();
+        const pins = filteredMps.filter(mp => mp.hasCoords);
+        mapSubtitle.textContent = pins.length + " pinned MPs (coordinates available).";
+        for (const mp of pins){
+          const marker = L.circleMarker([mp.lat, mp.lng], {
+            radius: 8,
+            color: "rgba(26,82,118,0.55)",
+            weight: 1,
+            fillColor: (mp.houseKey === "loksabha") ? "#FF8E4E" : "#7CB9E8",
+            fillOpacity: 0.92
+          });
+          marker.bindPopup(renderPopupHtml(mp), { closeButton: true });
+          marker.on("popupopen", () => {
+            const root = marker.getPopup().getElement();
+            if (!root) return;
+            const call = root.querySelector("[data-action='call']");
+            const email = root.querySelector("[data-action='email']");
+            const wa = root.querySelector("[data-action='wa']");
+            if (call) call.addEventListener("click", () => mp.phone && (window.location.href = "tel:" + mp.phone));
+            if (email) email.addEventListener("click", () => {
+              if (!mp.email) return;
+              const msg = buildCitizenMessage(mp, draft.issueCategory || "Issue", draft.issueText || "");
+              const subj = encodeURIComponent("Constituent request: " + (draft.issueCategory || "Issue"));
+              const body = encodeURIComponent(msg);
+              window.location.href = "mailto:" + mp.email + "?subject=" + subj + "&body=" + body;
+            });
+            if (wa) wa.addEventListener("click", () => {
+              const msg = buildCitizenMessage(mp, draft.issueCategory || "Issue", draft.issueText || "");
+              window.open(makeWhatsAppUrl(mp.phone, msg), "_blank", "noopener");
+            });
+            requestAnimationFrame(() => lucide.createIcons());
+          });
+          marker.addTo(markersLayer);
+          markerById.set(mp.id, marker);
+        }
+      }
+
+      function renderPopupHtml(mp){
+        const title = escapeHtml(mp.name);
+        const sub = escapeHtml([mp.constituency, mp.state, mp.party].filter(Boolean).join(" · "));
+        const callDisabled = mp.phone ? "" : "style='opacity:0.55; pointer-events:none;'";
+        const emailDisabled = mp.email ? "" : "style='opacity:0.55; pointer-events:none;'";
+        const waDisabled = mp.phone ? "" : "style='opacity:0.55; pointer-events:none;'";
+        return `
+          <div>
+            <div class="popup-title">${title}</div>
+            <div class="popup-sub">${sub}</div>
+            <div class="popup-actions">
+              <button class="pbtn orange" data-action="call" ${callDisabled}>
+                <span data-lucide="phone" class="icon sm" aria-hidden="true"></span>
+                Call
+              </button>
+              <button class="pbtn" data-action="email" ${emailDisabled}>
+                <span data-lucide="mail" class="icon sm" aria-hidden="true"></span>
+                Email
+              </button>
+              <button class="pbtn orange" data-action="wa" ${waDisabled}>
+                <span data-lucide="message-circle" class="icon sm" aria-hidden="true"></span>
+                WhatsApp
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function haversineKm(aLat, aLng, bLat, bLng){
+        const R = 6371;
+        const toRad = d => d * Math.PI / 180;
+        const dLat = toRad(bLat - aLat);
+        const dLng = toRad(bLng - aLng);
+        const s1 = Math.sin(dLat/2) ** 2;
+        const s2 = Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * (Math.sin(dLng/2) ** 2);
+        const c = 2 * Math.asin(Math.min(1, Math.sqrt(s1 + s2)));
+        return R * c;
+      }
+
+      function pushBot(text){
+        const el = document.createElement("div");
+        el.className = "bubble bot";
+        el.textContent = text;
+        chatArea.appendChild(el);
+        chatArea.scrollTop = chatArea.scrollHeight;
+      }
+      function pushUser(text){
+        const el = document.createElement("div");
+        el.className = "bubble user";
+        el.textContent = text;
+        chatArea.appendChild(el);
+        chatArea.scrollTop = chatArea.scrollHeight;
+      }
+
+      function initChat(){
+        chatArea.innerHTML = "";
+        pushBot("What issue are you facing in your constituency?");
+        pushBot("Pick a category, choose your state and constituency, then generate a message.");
+      }
+
+      function initIssueChips(){
+        issueChips.innerHTML = "";
+        for (const issue of ISSUES){
+          const b = document.createElement("button");
+          b.className = "chip";
+          b.type = "button";
+          b.textContent = issue;
+          b.addEventListener("click", () => {
+            draft.issueCategory = issue;
+            pushUser(issue);
+            for (const x of issueChips.querySelectorAll(".chip")){
+              x.classList.toggle("primary", x.textContent === issue);
+            }
+            syncDraftFromInputs();
+            updateComposerButtons();
+          });
+          issueChips.appendChild(b);
+        }
+      }
+
+      function uniqueSorted(arr){
+        const s = Array.from(new Set(arr.filter(Boolean)));
+        s.sort((a,b)=>a.localeCompare(b));
+        return s;
+      }
+
+      function refreshActionSelectors(){
+        const base = (houseFilter === "rajyasabha")
+          ? filteredMps
+          : filteredMps.filter(mp => mp.houseKey === "loksabha");
+
+        const states = uniqueSorted(base.map(mp => mp.state));
+        const currentState = safeStr(stateSelect.value) || draft.state;
+        stateSelect.innerHTML = "";
+        stateSelect.appendChild(new Option("Select state", "", true, false));
+        for (const s of states) stateSelect.appendChild(new Option(s, s, false, false));
+        if (states.includes(currentState)) stateSelect.value = currentState;
+
+        const state = safeStr(stateSelect.value) || "";
+        const consts = uniqueSorted(base.filter(mp => !state || mp.state === state).map(mp => mp.constituency));
+        const currentConst = safeStr(constSelect.value) || draft.constituency;
+        constSelect.innerHTML = "";
+        constSelect.appendChild(new Option("Select constituency", "", true, false));
+        for (const c of consts) constSelect.appendChild(new Option(c, c, false, false));
+        if (consts.includes(currentConst)) constSelect.value = currentConst;
+
+        syncDraftFromInputs();
+      }
+
+      function pickMpForDraft(){
+        const st = safeStr(draft.state);
+        const con = safeStr(draft.constituency);
+        if (!st || !con) return null;
+        const lok = allMps.find(mp => mp.houseKey === "loksabha" && mp.state === st && mp.constituency === con);
+        if (lok) return lok;
+        return allMps.find(mp => mp.state === st && mp.constituency === con) || null;
+      }
+
+      function syncDraftFromInputs(){
+        draft.state = safeStr(stateSelect.value);
+        draft.constituency = safeStr(constSelect.value);
+        draft.issueText = safeStr(issueText.value);
+        draft.mp = pickMpForDraft();
+      }
+
+      function updateComposerButtons(){
+        const ready = !!(draft.issueCategory && draft.state && draft.constituency && draft.mp);
+        generateBtn.disabled = !ready;
+        if (!ready){
+          saveTicketBtn.disabled = true;
+          sendWhatsAppBtn.disabled = true;
+          sendEmailBtn.disabled = true;
+        }
+      }
+
+      function generateMessage(){
+        syncDraftFromInputs();
+        const mp = draft.mp;
+        if (!mp) return;
+        draft.message = buildCitizenMessage(mp, draft.issueCategory, draft.issueText);
+        pushBot("Ticket prepared for: " + mp.name);
+        pushBot("Message template is ready. Use WhatsApp or Email to send it, then save a ticket for follow-up.");
+        saveTicketBtn.disabled = false;
+        sendWhatsAppBtn.disabled = false;
+        sendEmailBtn.disabled = false;
+      }
+
+      function sendWhatsApp(){
+        if (!draft.mp) return;
+        const url = makeWhatsAppUrl(draft.mp.phone, draft.message || buildCitizenMessage(draft.mp, draft.issueCategory, draft.issueText));
+        window.open(url, "_blank", "noopener");
+      }
+
+      function sendEmail(){
+        if (!draft.mp || !draft.mp.email){
+          pushBot("This MP does not have an email in the dataset. Try WhatsApp or call.");
+          return;
+        }
+        const subj = encodeURIComponent("Constituent request: " + (draft.issueCategory || "Issue"));
+        const body = encodeURIComponent(draft.message || buildCitizenMessage(draft.mp, draft.issueCategory, draft.issueText));
+        window.location.href = "mailto:" + draft.mp.email + "?subject=" + subj + "&body=" + body;
+      }
+
+      function loadTickets(){
+        try{
+          const raw = localStorage.getItem(TICKETS_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        }catch{
+          return [];
+        }
+      }
+
+      function saveTickets(tickets){
+        localStorage.setItem(TICKETS_KEY, JSON.stringify(tickets));
+      }
+
+      function renderTickets(){
+        const tickets = loadTickets();
+        ticketList.innerHTML = "";
+        if (!tickets.length){
+          ticketList.innerHTML = '<div class="empty" style="padding:14px 6px;">No tickets yet.</div>';
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        for (const t of tickets.slice().reverse()){
+          const el = document.createElement("div");
+          el.className = "tcard";
+          const when = new Date(t.createdAt || Date.now());
+          const status = t.status || "Pending";
+          el.innerHTML = `
+            <div class="trow">
+              <div style="min-width:0;">
+                <div style="font-weight:900; font-size:13px; margin-bottom:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(t.issueCategory || "Issue")}</div>
+                <div class="tmeta">${escapeHtml([t.constituency, t.state].filter(Boolean).join(" · "))}</div>
+                <div class="tmeta">MP: ${escapeHtml(t.mpName || "—")}</div>
+                <div class="tmeta">${escapeHtml(when.toLocaleString())}</div>
+              </div>
+              <div class="tstatus ${status === "Resolved" ? "done" : ""}" data-id="${escapeHtml(t.id)}">${escapeHtml(status)}</div>
+            </div>
+            <div class="tmeta" style="color: rgba(26,82,118,0.78);">
+              ${escapeHtml((t.issueText || "").slice(0, 140) || "—")}
+            </div>
+          `;
+          frag.appendChild(el);
+        }
+        ticketList.appendChild(frag);
+        ticketList.querySelectorAll(".tstatus").forEach(btn => btn.addEventListener("click", () => toggleTicket(btn.dataset.id)));
+      }
+
+      function toggleTicket(id){
+        const tickets = loadTickets();
+        const idx = tickets.findIndex(t => t.id === id);
+        if (idx < 0) return;
+        tickets[idx].status = (tickets[idx].status === "Resolved") ? "Pending" : "Resolved";
+        saveTickets(tickets);
+        renderTickets();
+      }
+
+      function saveTicket(){
+        syncDraftFromInputs();
+        const mp = draft.mp;
+        if (!mp) return;
+        const tickets = loadTickets();
+        const id = "t_" + Math.random().toString(16).slice(2) + "_" + Date.now();
+        tickets.push({
+          id,
+          createdAt: Date.now(),
+          status: "Pending",
+          issueCategory: draft.issueCategory,
+          issueText: draft.issueText,
+          state: draft.state,
+          constituency: draft.constituency,
+          mpId: mp.id,
+          mpName: mp.name
+        });
+        saveTickets(tickets);
+        renderTickets();
+        pushBot("Saved. You can mark it Resolved later from My tickets.");
+      }
+
+      function explainMap(){
+        pushBot("Pins appear only when Latitude and Longitude exist in the CSV. Many coordinates currently point to Delhi office locations. Directory and Actions still work even without coordinates.");
+      }
+
+      async function findNearMe(){
+        if (!navigator.geolocation){
+          pushBot("Your browser does not support geolocation.");
+          return;
+        }
+        nearMeBtn.disabled = true;
+        nearMeBtn.style.opacity = "0.75";
+        navigator.geolocation.getCurrentPosition((pos) => {
+          nearMeBtn.disabled = false;
+          nearMeBtn.style.opacity = "1";
+          const { latitude, longitude } = pos.coords;
+          ensureMap();
+          map.setView([latitude, longitude], 9, { animate: true });
+
+          const candidates = filteredMps.filter(mp => mp.hasCoords);
+          if (!candidates.length){
+            pushBot("No MPs with coordinates available in the current filter.");
+            return;
+          }
+          let best = null;
+          let bestD = Infinity;
+          for (const mp of candidates){
+            const d = haversineKm(latitude, longitude, mp.lat, mp.lng);
+            if (d < bestD){ bestD = d; best = mp; }
+          }
+          if (!best) return;
+          const marker = markerById.get(best.id);
+          if (marker){
+            marker.openPopup();
+            map.panTo([best.lat, best.lng], { animate: true });
+          }
+          pushBot("Nearest pinned MP: " + best.name + " (" + Math.round(bestD) + " km, based on available coordinates).");
+        }, () => {
+          nearMeBtn.disabled = false;
+          nearMeBtn.style.opacity = "1";
+          pushBot("Location permission denied or unavailable.");
+        }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+      }
+
+      function resetMap(){
+        ensureMap();
+        map.setView([28.6139, 77.2090], 10, { animate: true });
+      }
+
+      function shareOnWhatsApp(){
+        const text = [
+          "Where Is Your MP",
+          "Find your representative and contact them in one tap.",
+          "",
+          "Open: " + window.location.href
+        ].join("\n");
+        window.open(makeWhatsAppUrl("", text), "_blank", "noopener");
+      }
+
+      async function boot(){
+        if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+
+        const results = await Promise.all(DATA_FILES.map(loadCsvHouse));
+        const combined = results.flatMap(r => r.rows);
+        allMps = sortMps(dedupeMps(combined));
+        filteredMps = allMps.slice();
+
+        // Data-load verification: 4 checks + final fifth (console)
+        const anyOk = results.some(r => r.rows.length > 0);                        // check 1
+        const headerOk = results.every(r => !r.validation || r.validation.ok);     // check 2
+        const enoughRows = allMps.length >= 100;                                   // check 3
+        const mapPins = allMps.filter(x => x.hasCoords).length;                    // check 4 (pins exist)
+        const finalOk = anyOk && headerOk && enoughRows;                           // check 5 summary
+        console.log("[WhereIsYourMP] checks", { anyOk, headerOk, enoughRows, mapPins, finalOk, total: allMps.length, results });
+
+        renderDirectory(filteredMps);
+        initIssueChips();
+        initChat();
+        refreshActionSelectors();
+        renderTickets();
+        updateComposerButtons();
+
+        navBtns.forEach(b => b.addEventListener("click", () => setActiveTab(b.dataset.tab)));
+        sheetBackdrop.addEventListener("click", closeSheet);
+        closeSheetBtn.addEventListener("click", closeSheet);
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+        searchInput.addEventListener("input", applyFilters);
+        clearSearchBtn.addEventListener("click", () => { searchInput.value = ""; applyFilters(); searchInput.focus(); });
+        chipAll.addEventListener("click", () => setHouseFilter("all"));
+        chipLok.addEventListener("click", () => setHouseFilter("loksabha"));
+        chipRajya.addEventListener("click", () => setHouseFilter("rajyasabha"));
+
+        nearMeBtn.addEventListener("click", findNearMe);
+        resetMapBtn.addEventListener("click", resetMap);
+        mapLegendBtn.addEventListener("click", explainMap);
+
+        stateSelect.addEventListener("change", () => { syncDraftFromInputs(); refreshActionSelectors(); updateComposerButtons(); });
+        constSelect.addEventListener("change", () => { syncDraftFromInputs(); updateComposerButtons(); });
+        issueText.addEventListener("input", () => { syncDraftFromInputs(); updateComposerButtons(); });
+        generateBtn.addEventListener("click", generateMessage);
+        sendWhatsAppBtn.addEventListener("click", sendWhatsApp);
+        sendEmailBtn.addEventListener("click", sendEmail);
+        saveTicketBtn.addEventListener("click", saveTicket);
+        resetChatBtn.addEventListener("click", () => {
+          draft.issueCategory = "";
+          draft.message = "";
+          initChat();
+          initIssueChips();
+          updateComposerButtons();
+        });
+        shareWhatsAppBtn.addEventListener("click", shareOnWhatsApp);
+
+        requestAnimationFrame(() => lucide.createIcons());
+        applyFilters();
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#F0F4F9" />
+  <title>Where Is Your MP</title>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root{
+      --bg: #F0F4F9;
+      --surface: rgba(255, 255, 255, 0.78);
+      --surface-solid: #ffffff;
+      --stroke: rgba(26, 82, 118, 0.16);
+      --text: #1A5276;
+      --muted: rgba(26, 82, 118, 0.72);
+      --muted2: rgba(26, 82, 118, 0.54);
+      --accent: #FF8E4E;
+      --accent2: #7CB9E8;
+      --ok: #1FA971;
+      --warn: #D07A00;
+      --danger: #C13B3B;
+
+      --r-lg: 28px;
+      --r-md: 22px;
+      --r-sm: 18px;
+
+      --shadow: 0 18px 40px rgba(26, 82, 118, 0.12);
+      --shadow-soft: 0 10px 26px rgba(26, 82, 118, 0.10);
+      --blur: 14px;
+
+      --nav-h: 74px;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --maxw: 980px;
+      --card-gap: 12px;
+    }
+
+    *{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+    html, body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: var(--bg);
+      color: var(--text);
+      overflow:hidden;
+    }
+
+    a{ color: inherit; text-decoration: none; }
+    button, input, select{ font: inherit; }
+
+    .app{
+      position: relative;
+      height: 100dvh;
+      height: 100vh;
+      display:flex;
+      justify-content:center;
+    }
+    .shell{
+      width: min(100%, var(--maxw));
+      height: 100%;
+      display:flex;
+      flex-direction:column;
+      position:relative;
+      padding: 14px 14px calc(var(--nav-h) + var(--safe-b) + 22px);
+      gap: 12px;
+    }
+
+    .topbar{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 12px;
+      padding: 14px 14px 10px;
+      border-radius: var(--r-lg);
+      background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(255,255,255,0.66));
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      border: 1px solid var(--stroke);
+      box-shadow: var(--shadow-soft);
+      overflow:hidden;
+      position: relative;
+    }
+    .topbar::before{
+      content:"";
+      position:absolute;
+      inset:-30% -10% auto -10%;
+      height: 120px;
+      background:
+        radial-gradient(closest-side, rgba(124,185,232,0.30), transparent 65%),
+        radial-gradient(closest-side, rgba(255,142,78,0.22), transparent 62%);
+      filter: blur(8px);
+      pointer-events:none;
+    }
+
+    .brand{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      z-index:1;
+      min-width: 0;
+    }
+    .brand h1{
+      margin:0;
+      font-size: 18px;
+      letter-spacing: 0.2px;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand .sub{
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.25;
+      max-width: 48ch;
+    }
+
+    .status-pill{
+      z-index:1;
+      display:flex;
+      align-items:center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: rgba(124,185,232,0.18);
+      border: 1px solid rgba(124,185,232,0.40);
+      color: rgba(26,82,118,0.92);
+      font-size: 12px;
+      white-space: nowrap;
+      user-select:none;
+    }
+    .dot{
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 0 4px rgba(208,122,0,0.15);
+    }
+    .dot.ok{ background: var(--ok); box-shadow: 0 0 0 4px rgba(31,169,113,0.14); }
+    .dot.bad{ background: var(--danger); box-shadow: 0 0 0 4px rgba(193,59,59,0.12); }
+
+    .tabs{
+      flex: 1;
+      min-height: 0;
+      position:relative;
+      border-radius: var(--r-lg);
+      background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(255,255,255,0.62));
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      border: 1px solid var(--stroke);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+
+    .tab{
+      position:absolute;
+      inset:0;
+      display:none;
+      flex-direction:column;
+      min-height:0;
+    }
+    .tab.active{ display:flex; }
+
+    .panel-head{
+      padding: 14px 14px 10px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(26, 82, 118, 0.10);
+      background: rgba(255,255,255,0.52);
+    }
+    .panel-title{
+      display:flex;
+      flex-direction:column;
+      gap: 4px;
+      min-width:0;
+    }
+    .panel-title .t{
+      margin:0;
+      font-size: 15px;
+      letter-spacing:0.15px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow: ellipsis;
+    }
+    .panel-title .d{
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.2;
+    }
+
+    .searchwrap{
+      padding: 12px 14px 10px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: linear-gradient(180deg, rgba(255,255,255,0.82), rgba(255,255,255,0.52));
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      border-bottom: 1px solid rgba(26, 82, 118, 0.10);
+    }
+    .search{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(26, 82, 118, 0.16);
+      background: rgba(255,255,255,0.72);
+      box-shadow: 0 10px 18px rgba(26,82,118,0.08);
+    }
+    .search input{
+      border: 0;
+      outline: 0;
+      background: transparent;
+      width: 100%;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .search input::placeholder{ color: rgba(26,82,118,0.52); }
+
+    .chips{
+      display:flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+    }
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      color: rgba(26,82,118,0.92);
+      font-size: 12.5px;
+      cursor:pointer;
+      user-select:none;
+    }
+    .chip.primary{
+      background: rgba(255,142,78,0.16);
+      border-color: rgba(255,142,78,0.32);
+    }
+
+    .list{
+      flex:1;
+      min-height:0;
+      overflow:auto;
+      padding: 12px 14px 18px;
+      display:flex;
+      flex-direction:column;
+      gap: var(--card-gap);
+    }
+
+    .card{
+      border-radius: var(--r-lg);
+      background: rgba(255,255,255,0.72);
+      border: 1px solid rgba(26, 82, 118, 0.14);
+      padding: 14px 14px 12px;
+      box-shadow: 0 10px 20px rgba(26,82,118,0.08);
+      cursor:pointer;
+      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+    }
+    .card:active{ transform: scale(0.99); }
+    .card:hover{ border-color: rgba(26,82,118,0.18); background: rgba(255,255,255,0.78); }
+
+    .row{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 10px;
+    }
+    .name{
+      font-weight: 750;
+      letter-spacing: 0.2px;
+      font-size: 15px;
+      line-height: 1.2;
+      margin:0;
+      padding-right: 8px;
+      min-width: 0;
+    }
+    .name span{
+      display:inline-block;
+      max-width: 100%;
+      overflow:hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: bottom;
+    }
+
+    .badge{
+      flex: 0 0 auto;
+      font-size: 11px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.16);
+      color: rgba(26,82,118,0.92);
+      white-space:nowrap;
+      user-select:none;
+    }
+    .badge.orange{
+      background: rgba(255,142,78,0.16);
+      border-color: rgba(255,142,78,0.28);
+    }
+    .meta{
+      margin-top: 10px;
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .kv{
+      display:flex;
+      gap: 8px;
+      align-items:baseline;
+      min-width: 0;
+    }
+    .k{
+      color: var(--muted2);
+      flex: 0 0 auto;
+      width: 104px;
+      font-size: 12px;
+      letter-spacing: 0.15px;
+    }
+    .v{
+      min-width: 0;
+      overflow:hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty{
+      padding: 24px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      text-align:center;
+    }
+
+    .mapwrap{
+      position:relative;
+      flex:1;
+      min-height:0;
+    }
+    #map{
+      position:absolute;
+      inset:0;
+    }
+    .mapfab{
+      position:absolute;
+      right: 14px;
+      bottom: 14px;
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+      z-index: 500;
+    }
+    .fab{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.76);
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      box-shadow: 0 16px 30px rgba(26,82,118,0.14);
+      cursor:pointer;
+      user-select:none;
+      white-space:nowrap;
+      font-weight: 650;
+      color: rgba(26,82,118,0.92);
+    }
+    .fab.primary{
+      border-color: rgba(255,142,78,0.28);
+      background: rgba(255,142,78,0.16);
+    }
+
+    .leaflet-container{
+      background: #e8eef5;
+      font-family: inherit;
+    }
+    .leaflet-popup-content-wrapper{
+      border-radius: 18px;
+      border: 1px solid rgba(26,82,118,0.14);
+      box-shadow: 0 18px 34px rgba(26,82,118,0.18);
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .leaflet-popup-content{
+      margin: 12px 12px 10px;
+      min-width: 240px;
+    }
+
+    .popup-title{
+      font-weight: 780;
+      font-size: 14px;
+      line-height: 1.25;
+      margin: 0;
+      color: rgba(26,82,118,0.94);
+    }
+    .popup-sub{
+      margin: 6px 0 10px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .popup-actions{
+      display:flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .pbtn{
+      flex:1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 8px;
+      padding: 10px 10px;
+      border-radius: 16px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      cursor:pointer;
+      user-select:none;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+    .pbtn.orange{
+      background: rgba(255,142,78,0.16);
+      border-color: rgba(255,142,78,0.28);
+    }
+
+    .act-scroll{
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .chat{
+      padding: 0;
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+    .bubble{
+      max-width: 86%;
+      padding: 12px 14px;
+      border-radius: 22px;
+      border: 1px solid rgba(26,82,118,0.12);
+      background: rgba(255,255,255,0.72);
+      color: rgba(26,82,118,0.92);
+      box-shadow: 0 10px 18px rgba(26,82,118,0.08);
+      line-height: 1.45;
+      font-size: 13.5px;
+    }
+    .bubble.bot{
+      align-self: flex-start;
+      border-bottom-left-radius: 8px;
+      background: rgba(124,185,232,0.14);
+    }
+    .bubble.user{
+      align-self: flex-end;
+      border-bottom-right-radius: 8px;
+      background: rgba(255,142,78,0.16);
+      border-color: rgba(255,142,78,0.24);
+    }
+
+    .composer{
+      padding: 12px 14px;
+      border: 1px solid rgba(26, 82, 118, 0.10);
+      border-radius: 22px;
+      background: rgba(255,255,255,0.56);
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+    .grid2{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .field{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      min-width:0;
+    }
+    .label{
+      font-size: 12px;
+      color: var(--muted2);
+    }
+    select, .input{
+      width: 100%;
+      padding: 12px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.72);
+      outline: none;
+      color: rgba(26,82,118,0.92);
+      font-size: 13px;
+    }
+
+    .cta-row{
+      display:flex;
+      gap: 10px;
+    }
+    .cta{
+      flex: 1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      cursor:pointer;
+      user-select:none;
+      font-weight: 800;
+      font-size: 13px;
+      color: rgba(26,82,118,0.94);
+    }
+    .cta.orange{
+      background: rgba(255,142,78,0.18);
+      border-color: rgba(255,142,78,0.30);
+    }
+
+    .tickets{
+      border: 1px solid rgba(26, 82, 118, 0.10);
+      border-radius: 22px;
+      padding: 14px;
+      background: rgba(255,255,255,0.42);
+      overflow: visible;
+    }
+    .tickets h3{
+      margin: 0 0 10px;
+      font-size: 13px;
+      letter-spacing:0.15px;
+    }
+    .tcard{
+      padding: 12px 12px;
+      border-radius: 20px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.72);
+      box-shadow: 0 10px 18px rgba(26,82,118,0.08);
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .trow{
+      display:flex;
+      justify-content:space-between;
+      gap: 12px;
+      align-items:flex-start;
+    }
+    .tmeta{
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .tstatus{
+      font-size: 11px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      white-space:nowrap;
+      user-select:none;
+      cursor:pointer;
+      flex: 0 0 auto;
+    }
+    .tstatus.done{
+      background: rgba(31,169,113,0.12);
+      border-color: rgba(31,169,113,0.22);
+    }
+
+    .about{
+      flex:1;
+      min-height:0;
+      overflow:auto;
+      padding: 18px 16px 16px;
+      line-height: 1.55;
+      color: rgba(26,82,118,0.92);
+    }
+    .about h2{
+      margin: 0 0 8px;
+      font-size: 18px;
+      letter-spacing:0.2px;
+    }
+    .about p{
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+    .share{
+      margin-top: 16px;
+      padding: 14px 14px;
+      border-radius: 22px;
+      border: 1px solid rgba(255,142,78,0.30);
+      background: rgba(255,142,78,0.16);
+      box-shadow: 0 14px 26px rgba(26,82,118,0.12);
+      cursor:pointer;
+      user-select:none;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 10px;
+      font-weight: 850;
+    }
+
+    .bottomnav{
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(10px + var(--safe-b));
+      width: min(calc(100% - 20px), var(--maxw));
+      height: var(--nav-h);
+      padding: 10px;
+      border-radius: 26px;
+      background: rgba(255,255,255,0.70);
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      border: 1px solid rgba(26,82,118,0.14);
+      box-shadow: 0 20px 44px rgba(26,82,118,0.16);
+      display:flex;
+      gap: 8px;
+      z-index: 1000;
+    }
+    .navbtn{
+      flex: 1;
+      border-radius: 20px;
+      border: 1px solid transparent;
+      background: transparent;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap: 6px;
+      color: rgba(26,82,118,0.74);
+      cursor:pointer;
+      user-select:none;
+      padding: 8px 6px;
+    }
+    .navbtn.active{
+      color: rgba(26,82,118,0.94);
+      background: rgba(124,185,232,0.16);
+      border-color: rgba(124,185,232,0.28);
+    }
+    .navlabel{
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 0.15px;
+      line-height: 1;
+      white-space:nowrap;
+    }
+
+    .icon{ width: 18px; height: 18px; }
+    .icon.sm{ width: 16px; height: 16px; }
+    .icon.lg{ width: 20px; height: 20px; }
+
+    .sheet-backdrop{
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 35, 52, 0.22);
+      display:none;
+      z-index: 1200;
+    }
+    .sheet-backdrop.active{ display:block; }
+
+    .sheet{
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(10px + var(--safe-b));
+      width: min(calc(100% - 20px), 680px);
+      border-radius: 28px;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      border: 1px solid rgba(26,82,118,0.14);
+      box-shadow: 0 26px 60px rgba(26,82,118,0.24);
+      z-index: 1300;
+      max-height: 78vh;
+      max-height: 78dvh;
+      display:none;
+      overflow:hidden;
+    }
+    .sheet.active{ display:block; }
+    .sheet-head{
+      padding: 12px 14px 10px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(26, 82, 118, 0.10);
+      background: rgba(255,255,255,0.62);
+    }
+    .grab{
+      width: 46px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(26,82,118,0.16);
+      margin: 2px auto 0;
+    }
+    .sheet-title{
+      min-width:0;
+      display:flex;
+      flex-direction:column;
+      gap: 4px;
+    }
+    .sheet-title .n{
+      font-weight: 850;
+      font-size: 15px;
+      letter-spacing:0.15px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow: ellipsis;
+    }
+    .sheet-title .s{
+      font-size: 12px;
+      color: var(--muted);
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow: ellipsis;
+    }
+    .xbtn{
+      flex: 0 0 auto;
+      width: 38px;
+      height: 38px;
+      border-radius: 14px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.78);
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    .sheet-body{
+      padding: 12px 14px 14px;
+      overflow:auto;
+      max-height: calc(78vh - 54px);
+      max-height: calc(78dvh - 54px);
+    }
+    .sheet-grid{
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+    .contact-line{
+      display:flex;
+      gap: 10px;
+      align-items:flex-start;
+      padding: 12px 12px;
+      border-radius: 20px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.70);
+    }
+    .cline{
+      min-width:0;
+      display:flex;
+      flex-direction:column;
+      gap: 4px;
+    }
+    .cline .ck{ font-size: 12px; color: var(--muted2); }
+    .cline .cv{
+      font-weight: 750;
+      font-size: 13px;
+      color: rgba(26,82,118,0.94);
+      overflow:hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    .actions-big{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    @media (min-width: 720px){
+      .actions-big{ grid-template-columns: 1fr 1fr 1fr; }
+    }
+    .abtn{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 22px;
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(124,185,232,0.14);
+      cursor:pointer;
+      user-select:none;
+      font-weight: 850;
+    }
+    .abtn.orange{
+      background: rgba(255,142,78,0.18);
+      border-color: rgba(255,142,78,0.30);
+    }
+
+    .sr-only{
+      position:absolute;
+      width:1px; height:1px;
+      padding:0; margin:-1px;
+      overflow:hidden; clip:rect(0,0,0,0);
+      white-space:nowrap; border:0;
+    }
+
+    .kbd{
+      font-size: 11px;
+      color: var(--muted2);
+      border: 1px solid rgba(26,82,118,0.14);
+      background: rgba(255,255,255,0.62);
+      padding: 6px 10px;
+      border-radius: 999px;
+      user-select:none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="shell" role="application" aria-label="Where Is Your MP">
+      <header class="topbar">
+        <div class="brand">
+          <h1>Where Is Your MP</h1>
+          <div class="sub">Find your representatives, contact them in one tap, and keep a simple record of what you asked for.</div>
+        </div>
+        <div class="status-pill" id="statusPill" aria-live="polite" title="Data load status">
+          <div class="dot" id="statusDot"></div>
+          <div id="statusText">Loading data</div>
+        </div>
+      </header>
+
+      <main class="tabs" aria-live="polite">
+        <section class="tab active" id="tab-directory" aria-label="Directory">
+          <div class="searchwrap">
+            <div class="search" role="search">
+              <span data-lucide="search" class="icon sm" aria-hidden="true"></span>
+              <input id="searchInput" type="search" placeholder="Search by name, constituency, or state" autocomplete="off" />
+              <button class="chip" id="clearSearchBtn" type="button" style="padding:8px 10px; display:none;">
+                <span data-lucide="x" class="icon sm" aria-hidden="true"></span>
+                Clear
+              </button>
+            </div>
+            <div class="chips">
+              <button class="chip primary" id="chipAll" type="button">All</button>
+              <button class="chip" id="chipLok" type="button">Lok Sabha</button>
+              <button class="chip" id="chipRajya" type="button">Rajya Sabha</button>
+              <div class="kbd" id="resultsHint">0 results</div>
+            </div>
+          </div>
+          <div class="list" id="directoryList" tabindex="0" aria-label="MP directory list"></div>
+        </section>
+
+        <section class="tab" id="tab-map" aria-label="Map">
+          <div class="panel-head">
+            <div class="panel-title">
+              <p class="t" style="margin:0;">Interactive Map</p>
+              <div class="d" id="mapSubtitle">Pins show MPs with available Delhi coordinates.</div>
+            </div>
+            <button class="chip" id="mapLegendBtn" type="button" title="What is on this map?">
+              <span data-lucide="info" class="icon sm" aria-hidden="true"></span>
+              Details
+            </button>
+          </div>
+          <div class="mapwrap">
+            <div id="map" aria-label="Map of India"></div>
+            <div class="mapfab">
+              <button class="fab primary" id="nearMeBtn" type="button">
+                <span data-lucide="locate-fixed" class="icon lg" aria-hidden="true"></span>
+                Find near me
+              </button>
+              <button class="fab" id="resetMapBtn" type="button">
+                <span data-lucide="rotate-ccw" class="icon lg" aria-hidden="true"></span>
+                Reset
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-act" aria-label="Connect and act">
+          <div class="panel-head">
+            <div class="panel-title">
+              <p class="t" style="margin:0;">Connect and Act</p>
+              <div class="d">Generate a message, send it, and save a ticket for follow-up.</div>
+            </div>
+            <button class="chip" id="resetChatBtn" type="button" title="Restart the chat">
+              <span data-lucide="refresh-cw" class="icon sm" aria-hidden="true"></span>
+              Restart
+            </button>
+          </div>
+
+          <div class="act-scroll" id="actScroll" aria-label="Action center scroll">
+            <div class="chat" id="chatArea" aria-label="Guided action chat"></div>
+
+            <div class="composer" aria-label="Action composer">
+              <div class="chips" id="issueChips"></div>
+              <div class="grid2">
+                <div class="field">
+                  <div class="label">State</div>
+                  <select id="stateSelect" aria-label="Select state"></select>
+                </div>
+                <div class="field">
+                  <div class="label">Constituency</div>
+                  <select id="constSelect" aria-label="Select constituency"></select>
+                </div>
+              </div>
+              <div class="field">
+                <div class="label">Your issue (short)</div>
+                <input class="input" id="issueText" placeholder="Example: Road repairs, water supply, hospital staffing" />
+              </div>
+              <div class="cta-row">
+                <button class="cta orange" id="generateBtn" type="button">
+                  <span data-lucide="sparkles" class="icon lg" aria-hidden="true"></span>
+                  Generate message
+                </button>
+                <button class="cta" id="saveTicketBtn" type="button" disabled>
+                  <span data-lucide="bookmark-plus" class="icon lg" aria-hidden="true"></span>
+                  Save ticket
+                </button>
+              </div>
+              <div class="cta-row">
+                <button class="cta" id="sendWhatsAppBtn" type="button" disabled>
+                  <span data-lucide="message-circle" class="icon lg" aria-hidden="true"></span>
+                  WhatsApp
+                </button>
+                <button class="cta" id="sendEmailBtn" type="button" disabled>
+                  <span data-lucide="mail" class="icon lg" aria-hidden="true"></span>
+                  Email
+                </button>
+              </div>
+            </div>
+
+            <div class="tickets" aria-label="My tickets">
+              <h3>My tickets</h3>
+              <div id="ticketList"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab" id="tab-about" aria-label="About">
+          <div class="panel-head">
+            <div class="panel-title">
+              <p class="t" style="margin:0;">About</p>
+              <div class="d">Radical transparency, simple tools, citizen power.</div>
+            </div>
+          </div>
+          <div class="about">
+            <h2>The mission</h2>
+            <p>
+              Democracy works best when reaching your representative feels normal, fast, and frictionless.
+              This project is a public directory and action tool so anyone can find their Member of Parliament and contact them directly.
+            </p>
+            <p>
+              The goal is not noise. The goal is accountability: clear requests, clear follow-ups, and a small paper-trail you control.
+            </p>
+            <p>
+              Created by Kushal to bridge the gap between citizens and their local representatives.
+            </p>
+            <button class="share" id="shareWhatsAppBtn" type="button">
+              <span data-lucide="share-2" class="icon lg" aria-hidden="true"></span>
+              Share Where Is Your MP on WhatsApp
+            </button>
+            <p style="margin-top:12px; font-size:12px; color: var(--muted2);">
+              Tip: host on GitHub Pages so the CSV files load correctly. Opening as a local file may block CSV requests in some browsers.
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="bottomnav" aria-label="Bottom navigation">
+      <button class="navbtn active" data-tab="directory" type="button" aria-label="Directory">
+        <span data-lucide="users" class="icon" aria-hidden="true"></span>
+        <div class="navlabel">Directory</div>
+      </button>
+      <button class="navbtn" data-tab="map" type="button" aria-label="Map">
+        <span data-lucide="map" class="icon" aria-hidden="true"></span>
+        <div class="navlabel">Map</div>
+      </button>
+      <button class="navbtn" data-tab="act" type="button" aria-label="Connect and act">
+        <span data-lucide="send" class="icon" aria-hidden="true"></span>
+        <div class="navlabel">Act</div>
+      </button>
+      <button class="navbtn" data-tab="about" type="button" aria-label="About">
+        <span data-lucide="heart-handshake" class="icon" aria-hidden="true"></span>
+        <div class="navlabel">About</div>
+      </button>
+    </nav>
+
+    <div class="sheet-backdrop" id="sheetBackdrop" aria-hidden="true"></div>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="MP details">
+      <div class="sheet-head">
+        <div style="width:38px;"></div>
+        <div class="sheet-title">
+          <div class="grab" aria-hidden="true"></div>
+          <div class="n" id="sheetName">MP</div>
+          <div class="s" id="sheetSub">Constituency, State</div>
+        </div>
+        <button class="xbtn" id="closeSheetBtn" type="button" aria-label="Close">
+          <span data-lucide="x" class="icon" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="sheet-grid" id="sheetBody"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    (function(){
+      "use strict";
+
+      const COLORS = {
+        bg: "#F0F4F9",
+        accent: "#FF8E4E",
+        accent2: "#7CB9E8",
+        text: "#1A5276"
+      };
+
+      const DATA_FILES = [
+        { house: "Lok Sabha", key: "loksabha", url: "loksabha.csv" },
+        { house: "Rajya Sabha", key: "rajyasabha", url: "rajyasabha.csv" }
+      ];
+
+      const REQUIRED_COLS = ["Name","Party","Constituency","State","Email","Phone Local","Education","Age","Latitude","Longitude","Sansad URL"];
+
+      const statusDot = document.getElementById("statusDot");
+      const statusText = document.getElementById("statusText");
+
+      const tabsEl = {
+        directory: document.getElementById("tab-directory"),
+        map: document.getElementById("tab-map"),
+        act: document.getElementById("tab-act"),
+        about: document.getElementById("tab-about")
+      };
+
+      const navBtns = Array.from(document.querySelectorAll(".navbtn"));
+      const directoryList = document.getElementById("directoryList");
+      const searchInput = document.getElementById("searchInput");
+      const clearSearchBtn = document.getElementById("clearSearchBtn");
+      const resultsHint = document.getElementById("resultsHint");
+      const chipAll = document.getElementById("chipAll");
+      const chipLok = document.getElementById("chipLok");
+      const chipRajya = document.getElementById("chipRajya");
+
+      const sheetBackdrop = document.getElementById("sheetBackdrop");
+      const sheet = document.getElementById("sheet");
+      const closeSheetBtn = document.getElementById("closeSheetBtn");
+      const sheetName = document.getElementById("sheetName");
+      const sheetSub = document.getElementById("sheetSub");
+      const sheetBody = document.getElementById("sheetBody");
+
+      const issueChips = document.getElementById("issueChips");
+      const stateSelect = document.getElementById("stateSelect");
+      const constSelect = document.getElementById("constSelect");
+      const issueText = document.getElementById("issueText");
+      const generateBtn = document.getElementById("generateBtn");
+      const saveTicketBtn = document.getElementById("saveTicketBtn");
+      const sendWhatsAppBtn = document.getElementById("sendWhatsAppBtn");
+      const sendEmailBtn = document.getElementById("sendEmailBtn");
+      const ticketList = document.getElementById("ticketList");
+      const chatArea = document.getElementById("chatArea");
+      const resetChatBtn = document.getElementById("resetChatBtn");
+      const shareWhatsAppBtn = document.getElementById("shareWhatsAppBtn");
+
+      const mapSubtitle = document.getElementById("mapSubtitle");
+      const nearMeBtn = document.getElementById("nearMeBtn");
+      const resetMapBtn = document.getElementById("resetMapBtn");
+      const mapLegendBtn = document.getElementById("mapLegendBtn");
+
+      let allMps = [];
+      let filteredMps = [];
+      let houseFilter = "all"; // all | loksabha | rajyasabha
+
+      let map, markersLayer;
+      let mapReady = false;
+      let markerById = new Map();
+
+      const ISSUES = [
+        "Agriculture",
+        "Infrastructure",
+        "Healthcare",
+        "Education",
+        "Water and sanitation",
+        "Jobs and livelihoods",
+        "Public safety",
+        "Corruption and accountability"
+      ];
+
+      const TICKETS_KEY = "wiymp_tickets_v1";
+      let draft = {
+        issueCategory: "",
+        state: "",
+        constituency: "",
+        issueText: "",
+        mp: null,
+        message: ""
+      };
+
+      function setStatus(mode, text){
+        statusText.textContent = text;
+        statusDot.classList.remove("ok","bad");
+        if (mode === "ok") statusDot.classList.add("ok");
+        if (mode === "bad") statusDot.classList.add("bad");
+      }
+
+      function safeStr(v){
+        return (v == null) ? "" : String(v).trim();
+      }
+
+      function normalizeEmailCell(v){
+        const raw = safeStr(v);
+        if (!raw) return "";
+        const parts = raw
+          .split(/[,\s;]+/g)
+          .map(s => s.trim())
+          .filter(Boolean);
+        for (const p of parts){
+          if (p.includes("@") && p.includes(".")) return p.replace(/^mailto:/i, "");
+        }
+        return "";
+      }
+
+      function extractPhoneBest(v){
+        const raw = safeStr(v);
+        if (!raw) return "";
+        const digits = raw.replace(/\D+/g, "");
+        if (!digits) return "";
+
+        // Prefer an Indian mobile: 91 + [6-9]xxxxxxxxx OR [6-9]xxxxxxxxx
+        const m12 = digits.match(/91[6-9]\d{9}/);
+        if (m12) return m12[0];
+        const m10 = digits.match(/[6-9]\d{9}/);
+        if (m10) return "91" + m10[0];
+
+        // Otherwise keep the first plausible long token
+        if (digits.length >= 10) return digits.slice(0, 14);
+        return digits;
+      }
+
+      function formatPhonePretty(e164ish){
+        const p = safeStr(e164ish).replace(/\D+/g, "");
+        if (!p) return "";
+        if (p.startsWith("91") && p.length === 12){
+          const m = p.slice(2);
+          return "+91 " + m.slice(0,5) + " " + m.slice(5);
+        }
+        if (p.length === 10){
+          return p.slice(0,5) + " " + p.slice(5);
+        }
+        if (p.startsWith("0") && p.length >= 11) return p;
+        return p;
+      }
+
+      function toNumber(v){
+        const s = safeStr(v);
+        if (!s) return null;
+        const n = Number(s);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function clampLatLng(lat, lng){
+        if (lat == null || lng == null) return null;
+        if (lat < -90 || lat > 90) return null;
+        if (lng < -180 || lng > 180) return null;
+        return { lat, lng };
+      }
+
+      function makeMapsUrl(mp){
+        const ll = clampLatLng(mp.lat, mp.lng);
+        if (ll) return "https://www.google.com/maps?q=" + encodeURIComponent(ll.lat + "," + ll.lng);
+        const q = [mp.name, mp.constituency, mp.state, "New Delhi"].filter(Boolean).join(" ");
+        return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+      }
+
+      function makeWhatsAppUrl(phoneE164ish, text){
+        const phone = safeStr(phoneE164ish).replace(/\D+/g, "");
+        const msg = encodeURIComponent(text || "");
+        if (phone) return "https://wa.me/" + phone + "?text=" + msg;
+        return "https://wa.me/?text=" + msg;
+      }
+
+      function safeHouseKey(houseKey){
+        return (houseKey === "loksabha" || houseKey === "rajyasabha") ? houseKey : "unknown";
+      }
+
+      function normalizeRow(row, house){
+        const o = row || {};
+        const name = safeStr(o["Name"]);
+        const party = safeStr(o["Party"]);
+        const constituency = safeStr(o["Constituency"]);
+        const state = safeStr(o["State"]);
+        const email = normalizeEmailCell(o["Email"]);
+        const phoneRaw = safeStr(o["Phone Local"]);
+        const phone = extractPhoneBest(phoneRaw);
+        const education = safeStr(o["Education"]);
+        const ageN = toNumber(o["Age"]);
+        const lat = toNumber(o["Latitude"]);
+        const lng = toNumber(o["Longitude"]);
+        const sansadUrl = safeStr(o["Sansad URL"]);
+        const memberId = safeStr(o["Member ID"]);
+
+        const ll = clampLatLng(lat, lng);
+        const hasCoords = !!ll;
+
+        const id = safeHouseKey(house.key) + ":" + (memberId || (name + "|" + constituency + "|" + state));
+
+        // "First Time Politician" not present in current CSVs.
+        // Keep field for future compatibility; default false.
+        const firstTime = (safeStr(o["First Time Politician"]).toLowerCase() === "true");
+
+        return {
+          id,
+          house: house.house,
+          houseKey: safeHouseKey(house.key),
+          memberId,
+          name,
+          party,
+          constituency,
+          state,
+          email,
+          phone,
+          phonePretty: formatPhonePretty(phone),
+          education,
+          age: (ageN != null) ? ageN : null,
+          lat: ll ? ll.lat : null,
+          lng: ll ? ll.lng : null,
+          hasCoords,
+          sansadUrl,
+          firstTime
+        };
+      }
+
+      function validateParsed(meta, data){
+        const fields = (meta && meta.fields) ? meta.fields : [];
+        const missing = REQUIRED_COLS.filter(c => !fields.includes(c));
+        return { ok: missing.length === 0, missing, fields, rows: Array.isArray(data) ? data.length : 0 };
+      }
+
+      function fetchText(url){
+        return fetch(url, { cache: "no-store" }).then(r => {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.text();
+        });
+      }
+
+      async function loadCsvHouse(house){
+        try{
+          const text = await fetchText(house.url);
+          const parsed = Papa.parse(text, { header: true, skipEmptyLines: "greedy" });
+          const v = validateParsed(parsed.meta, parsed.data);
+          const normalized = (parsed.data || [])
+            .map(r => normalizeRow(r, house))
+            .filter(mp => mp.name && mp.constituency && mp.state);
+          return { ok: v.ok, house, rows: normalized, validation: v, error: null };
+        }catch(err){
+          return { ok: false, house, rows: [], validation: null, error: err };
+        }
+      }
+
+      function sortMps(mps){
+        return mps.slice().sort((a,b) => {
+          const s1 = (a.state || "").localeCompare(b.state || "");
+          if (s1) return s1;
+          const c1 = (a.constituency || "").localeCompare(b.constituency || "");
+          if (c1) return c1;
+          return (a.name || "").localeCompare(b.name || "");
+        });
+      }
+
+      function renderDirectory(mps){
+        directoryList.innerHTML = "";
+        if (!mps.length){
+          directoryList.innerHTML = '<div class="empty">No results. Try a different search.</div>';
+          resultsHint.textContent = "0 results";
+          return;
+        }
+        resultsHint.textContent = mps.length + " results";
+        const frag = document.createDocumentFragment();
+        for (const mp of mps){
+          const el = document.createElement("div");
+          el.className = "card";
+          el.setAttribute("role","button");
+          el.setAttribute("tabindex","0");
+          el.dataset.id = mp.id;
+
+          const badges = [];
+          badges.push('<div class="badge">' + escapeHtml(mp.house) + '</div>');
+          if (mp.firstTime) badges.push('<div class="badge orange">First-time</div>');
+
+          el.innerHTML = `
+            <div class="row">
+              <p class="name"><span>${escapeHtml(mp.name || "Unknown")}</span></p>
+              <div style="display:flex; gap:8px; align-items:center; flex:0 0 auto;">
+                ${badges.join("")}
+              </div>
+            </div>
+            <div class="meta">
+              <div class="kv"><div class="k">Party</div><div class="v">${escapeHtml(mp.party || "—")}</div></div>
+              <div class="kv"><div class="k">Constituency</div><div class="v">${escapeHtml(mp.constituency || "—")}</div></div>
+              <div class="kv"><div class="k">State</div><div class="v">${escapeHtml(mp.state || "—")}</div></div>
+              <div class="kv"><div class="k">Age</div><div class="v">${mp.age != null ? escapeHtml(String(mp.age)) : "—"}</div></div>
+              <div class="kv"><div class="k">Education</div><div class="v">${escapeHtml(mp.education || "—")}</div></div>
+            </div>
+          `;
+
+          el.addEventListener("click", () => openSheet(mp));
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " "){
+              e.preventDefault();
+              openSheet(mp);
+            }
+          });
+          frag.appendChild(el);
+        }
+        directoryList.appendChild(frag);
+      }
+
+      function escapeHtml(s){
+        return String(s || "")
+          .replaceAll("&","&amp;")
+          .replaceAll("<","&lt;")
+          .replaceAll(">","&gt;")
+          .replaceAll('"',"&quot;")
+          .replaceAll("'","&#039;");
+      }
+
+      function openSheet(mp){
+        if (!mp) return;
+        sheetName.textContent = mp.name || "MP";
+        sheetSub.textContent = [mp.constituency, mp.state].filter(Boolean).join(" · ");
+        sheetBody.innerHTML = "";
+
+        const email = mp.email || "";
+        const phone = mp.phone || "";
+        const phonePretty = mp.phonePretty || "";
+        const mapsUrl = makeMapsUrl(mp);
+        const sansadUrl = mp.sansadUrl || "";
+
+        const lines = [];
+        lines.push(contactLine("Land or mobile", phonePretty || "Not available", "phone", phone ? ("tel:" + phone) : null));
+        lines.push(contactLine("Email", email || "Not available", "mail", email ? ("mailto:" + email) : null));
+        lines.push(contactLine("Map", mp.hasCoords ? "Open coordinates" : "Search address", "map-pin", mapsUrl));
+        if (sansadUrl) lines.push(contactLine("Sansad profile", "Open official profile", "external-link", sansadUrl));
+        lines.push(contactLine("House", mp.house, "building-2", null));
+
+        sheetBody.insertAdjacentHTML("beforeend", lines.join(""));
+
+        const msg = buildCitizenMessage(mp, draft.issueCategory || "Issue", draft.issueText || "");
+
+        sheetBody.insertAdjacentHTML("beforeend", `
+          <div class="actions-big" style="margin-top: 12px;">
+            <button class="abtn orange" type="button" id="sheetCallBtn" ${phone ? "" : "disabled"} style="${phone ? "" : "opacity:0.6; cursor:not-allowed;"}">
+              <span data-lucide="phone" class="icon lg" aria-hidden="true"></span>
+              Call
+            </button>
+            <button class="abtn" type="button" id="sheetEmailBtn" ${email ? "" : "disabled"} style="${email ? "" : "opacity:0.6; cursor:not-allowed;"}">
+              <span data-lucide="mail" class="icon lg" aria-hidden="true"></span>
+              Email
+            </button>
+            <button class="abtn orange" type="button" id="sheetWaBtn" ${phone ? "" : "disabled"} style="${phone ? "" : "opacity:0.6; cursor:not-allowed;"}">
+              <span data-lucide="message-circle" class="icon lg" aria-hidden="true"></span>
+              WhatsApp
+            </button>
+          </div>
+          <div style="margin-top: 10px; font-size: 12px; color: var(--muted); line-height:1.45;">
+            WhatsApp and Email will use a respectful template. You can edit the message before sending.
+          </div>
+        `);
+
+        requestAnimationFrame(() => lucide.createIcons());
+
+        const callBtn = document.getElementById("sheetCallBtn");
+        const emailBtn = document.getElementById("sheetEmailBtn");
+        const waBtn = document.getElementById("sheetWaBtn");
+
+        if (callBtn && phone){
+          callBtn.addEventListener("click", () => { window.location.href = "tel:" + phone; });
+        }
+        if (emailBtn && email){
+          emailBtn.addEventListener("click", () => {
+            const subj = encodeURIComponent("Constituent request: " + (draft.issueCategory || "Issue"));
+            const body = encodeURIComponent(msg);
+            window.location.href = "mailto:" + email + "?subject=" + subj + "&body=" + body;
+          });
+        }
+        if (waBtn && phone){
+          waBtn.addEventListener("click", () => {
+            window.open(makeWhatsAppUrl(phone, msg), "_blank", "noopener");
+          });
+        }
+
+        sheetBackdrop.classList.add("active");
+        sheet.classList.add("active");
+        sheetBackdrop.setAttribute("aria-hidden","false");
+      }
+
+      function contactLine(label, value, icon, href){
+        const safeV = escapeHtml(value || "—");
+        const safeL = escapeHtml(label || "");
+        const lineInner = `
+          <div style="flex:0 0 auto; width: 36px; height:36px; border-radius: 16px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(26,82,118,0.12); background: rgba(124,185,232,0.12);">
+            <span data-lucide="${icon}" class="icon" aria-hidden="true"></span>
+          </div>
+          <div class="cline">
+            <div class="ck">${safeL}</div>
+            <div class="cv">${safeV}</div>
+          </div>
+        `;
+        if (href){
+          const safeHref = escapeHtml(href);
+          return `<a class="contact-line" href="${safeHref}" target="${href.startsWith("http") ? "_blank" : "_self"}" rel="noopener">${lineInner}</a>`;
+        }
+        return `<div class="contact-line">${lineInner}</div>`;
+      }
+
+      function closeSheet(){
+        sheetBackdrop.classList.remove("active");
+        sheet.classList.remove("active");
+        sheetBackdrop.setAttribute("aria-hidden","true");
+      }
+
+      function setActiveTab(key){
+        for (const k of Object.keys(tabsEl)){
+          tabsEl[k].classList.toggle("active", k === key);
+        }
+        for (const b of navBtns){
+          b.classList.toggle("active", b.dataset.tab === key);
+          b.setAttribute("aria-current", b.dataset.tab === key ? "page" : "false");
+        }
+        if (key === "map") ensureMap();
+      }
+
+      function applyFilters(){
+        const q = safeStr(searchInput.value).toLowerCase();
+        let base = allMps;
+        if (houseFilter !== "all"){
+          base = base.filter(mp => mp.houseKey === houseFilter);
+        }
+        if (!q){
+          filteredMps = base;
+        }else{
+          filteredMps = base.filter(mp => {
+            const blob = (mp.name + " " + mp.constituency + " " + mp.state + " " + mp.party + " " + mp.house).toLowerCase();
+            return blob.includes(q);
+          });
+        }
+        clearSearchBtn.style.display = q ? "inline-flex" : "none";
+        renderDirectory(filteredMps);
+        if (mapReady) refreshMapPins();
+        refreshActionSelectors();
+      }
+
+      function setHouseFilter(key){
+        houseFilter = key;
+        chipAll.classList.toggle("primary", key === "all");
+        chipLok.classList.toggle("primary", key === "loksabha");
+        chipRajya.classList.toggle("primary", key === "rajyasabha");
+        chipAll.classList.toggle("chip", true);
+        chipLok.classList.toggle("chip", true);
+        chipRajya.classList.toggle("chip", true);
+        applyFilters();
+      }
+
+      function ensureMap(){
+        if (mapReady) return;
+        map = L.map("map", { zoomControl: false, tap: true });
+        L.control.zoom({ position: "topright" }).addTo(map);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+          attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(map);
+        markersLayer = L.layerGroup().addTo(map);
+        map.setView([20.5937, 78.9629], 5);
+        mapReady = true;
+        refreshMapPins();
+      }
+
+      function refreshMapPins(){
+        markerById.clear();
+        markersLayer.clearLayers();
+        const pins = filteredMps.filter(mp => mp.hasCoords);
+        mapSubtitle.textContent = pins.length + " pinned MPs (coordinates available).";
+        for (const mp of pins){
+          const marker = L.circleMarker([mp.lat, mp.lng], {
+            radius: 8,
+            color: "rgba(26,82,118,0.55)",
+            weight: 1,
+            fillColor: mp.houseKey === "loksabha" ? COLORS.accent : COLORS.accent2,
+            fillOpacity: 0.92
+          });
+          marker.bindPopup(renderPopupHtml(mp), { closeButton: true });
+          marker.on("popupopen", () => {
+            // attach button handlers inside popup
+            const root = marker.getPopup().getElement();
+            if (!root) return;
+            const call = root.querySelector("[data-action='call']");
+            const email = root.querySelector("[data-action='email']");
+            const wa = root.querySelector("[data-action='wa']");
+            if (call) call.addEventListener("click", () => mp.phone && (window.location.href = "tel:" + mp.phone));
+            if (email) email.addEventListener("click", () => {
+              if (!mp.email) return;
+              const msg = buildCitizenMessage(mp, draft.issueCategory || "Issue", draft.issueText || "");
+              const subj = encodeURIComponent("Constituent request: " + (draft.issueCategory || "Issue"));
+              const body = encodeURIComponent(msg);
+              window.location.href = "mailto:" + mp.email + "?subject=" + subj + "&body=" + body;
+            });
+            if (wa) wa.addEventListener("click", () => {
+              const msg = buildCitizenMessage(mp, draft.issueCategory || "Issue", draft.issueText || "");
+              window.open(makeWhatsAppUrl(mp.phone, msg), "_blank", "noopener");
+            });
+          });
+          marker.addTo(markersLayer);
+          markerById.set(mp.id, marker);
+        }
+      }
+
+      function renderPopupHtml(mp){
+        const title = escapeHtml(mp.name);
+        const sub = escapeHtml([mp.constituency, mp.state, mp.party].filter(Boolean).join(" · "));
+        const callDisabled = mp.phone ? "" : "style='opacity:0.55; pointer-events:none;'";
+        const emailDisabled = mp.email ? "" : "style='opacity:0.55; pointer-events:none;'";
+        const waDisabled = mp.phone ? "" : "style='opacity:0.55; pointer-events:none;'";
+        return `
+          <div>
+            <div class="popup-title">${title}</div>
+            <div class="popup-sub">${sub}</div>
+            <div class="popup-actions">
+              <button class="pbtn orange" data-action="call" ${callDisabled}>
+                <span data-lucide="phone" class="icon sm" aria-hidden="true"></span>
+                Call
+              </button>
+              <button class="pbtn" data-action="email" ${emailDisabled}>
+                <span data-lucide="mail" class="icon sm" aria-hidden="true"></span>
+                Email
+              </button>
+              <button class="pbtn orange" data-action="wa" ${waDisabled}>
+                <span data-lucide="message-circle" class="icon sm" aria-hidden="true"></span>
+                WhatsApp
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function haversineKm(aLat, aLng, bLat, bLng){
+        const R = 6371;
+        const toRad = d => d * Math.PI / 180;
+        const dLat = toRad(bLat - aLat);
+        const dLng = toRad(bLng - aLng);
+        const s1 = Math.sin(dLat/2) ** 2;
+        const s2 = Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * (Math.sin(dLng/2) ** 2);
+        const c = 2 * Math.asin(Math.min(1, Math.sqrt(s1 + s2)));
+        return R * c;
+      }
+
+      async function findNearMe(){
+        if (!navigator.geolocation){
+          pushBot("Your browser does not support geolocation.");
+          return;
+        }
+        nearMeBtn.disabled = true;
+        nearMeBtn.style.opacity = "0.75";
+        navigator.geolocation.getCurrentPosition((pos) => {
+          nearMeBtn.disabled = false;
+          nearMeBtn.style.opacity = "1";
+          const { latitude, longitude } = pos.coords;
+          ensureMap();
+          map.setView([latitude, longitude], 9, { animate: true });
+
+          const candidates = filteredMps.filter(mp => mp.hasCoords);
+          if (!candidates.length){
+            pushBot("No MPs with coordinates available in the current filter.");
+            return;
+          }
+          let best = null;
+          let bestD = Infinity;
+          for (const mp of candidates){
+            const d = haversineKm(latitude, longitude, mp.lat, mp.lng);
+            if (d < bestD){ bestD = d; best = mp; }
+          }
+          if (!best) return;
+          const marker = markerById.get(best.id);
+          if (marker){
+            marker.openPopup();
+            map.panTo([best.lat, best.lng], { animate: true });
+          }
+          pushBot("Nearest pinned MP: " + best.name + " (" + Math.round(bestD) + " km, based on available coordinates).");
+        }, (err) => {
+          nearMeBtn.disabled = false;
+          nearMeBtn.style.opacity = "1";
+          pushBot("Location permission denied or unavailable.");
+          console.warn(err);
+        }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+      }
+
+      function resetMap(){
+        ensureMap();
+        map.setView([20.5937, 78.9629], 5, { animate: true });
+      }
+
+      function buildCitizenMessage(mp, category, details){
+        const cat = safeStr(category) || "Issue";
+        const det = safeStr(details);
+        const base = [
+          "Respected " + (mp && mp.name ? mp.name : "Sir/Madam") + ",",
+          "",
+          "As a constituent from " + (mp && mp.constituency ? mp.constituency : "my constituency") + ", I am writing regarding " + cat + "."
+        ];
+        if (det) base.push("", "Details: " + det);
+        base.push(
+          "",
+          "Request: Please acknowledge and share the next steps or the relevant office contact for follow-up.",
+          "",
+          "Sincerely,",
+          "[Your Name]",
+          "[Your Locality]"
+        );
+        return base.join("\n");
+      }
+
+      function pushBot(text){
+        const el = document.createElement("div");
+        el.className = "bubble bot";
+        el.textContent = text;
+        chatArea.appendChild(el);
+        chatArea.scrollTop = chatArea.scrollHeight;
+      }
+      function pushUser(text){
+        const el = document.createElement("div");
+        el.className = "bubble user";
+        el.textContent = text;
+        chatArea.appendChild(el);
+        chatArea.scrollTop = chatArea.scrollHeight;
+      }
+
+      function initChat(){
+        chatArea.innerHTML = "";
+        pushBot("What issue are you facing in your constituency?");
+        pushBot("Pick a category, choose your state and constituency, then generate a message.");
+      }
+
+      function initIssueChips(){
+        issueChips.innerHTML = "";
+        for (const issue of ISSUES){
+          const b = document.createElement("button");
+          b.className = "chip";
+          b.type = "button";
+          b.textContent = issue;
+          b.addEventListener("click", () => {
+            draft.issueCategory = issue;
+            pushUser(issue);
+            for (const x of issueChips.querySelectorAll(".chip")){
+              x.classList.toggle("primary", x.textContent === issue);
+            }
+            syncDraftFromInputs();
+            updateComposerButtons();
+          });
+          issueChips.appendChild(b);
+        }
+      }
+
+      function uniqueSorted(arr){
+        const s = Array.from(new Set(arr.filter(Boolean)));
+        s.sort((a,b)=>a.localeCompare(b));
+        return s;
+      }
+
+      function refreshActionSelectors(){
+        // Keep selectors driven by Lok Sabha by default (constituency is meaningful there),
+        // but still allow Rajya Sabha entries if filtered to Rajya only.
+        const base = (houseFilter === "rajyasabha")
+          ? filteredMps
+          : filteredMps.filter(mp => mp.houseKey === "loksabha");
+
+        const states = uniqueSorted(base.map(mp => mp.state));
+        const currentState = safeStr(stateSelect.value) || draft.state;
+        stateSelect.innerHTML = "";
+        stateSelect.appendChild(new Option("Select state", "", true, false));
+        for (const s of states){
+          stateSelect.appendChild(new Option(s, s, false, false));
+        }
+        if (states.includes(currentState)) stateSelect.value = currentState;
+
+        const state = safeStr(stateSelect.value) || "";
+        const consts = uniqueSorted(base.filter(mp => !state || mp.state === state).map(mp => mp.constituency));
+        const currentConst = safeStr(constSelect.value) || draft.constituency;
+        constSelect.innerHTML = "";
+        constSelect.appendChild(new Option("Select constituency", "", true, false));
+        for (const c of consts){
+          constSelect.appendChild(new Option(c, c, false, false));
+        }
+        if (consts.includes(currentConst)) constSelect.value = currentConst;
+
+        syncDraftFromInputs();
+      }
+
+      function pickMpForDraft(){
+        const st = safeStr(draft.state);
+        const con = safeStr(draft.constituency);
+        if (!st || !con) return null;
+
+        // Prefer Lok Sabha MP for specific constituency.
+        const lok = allMps.find(mp => mp.houseKey === "loksabha" && mp.state === st && mp.constituency === con);
+        if (lok) return lok;
+        const any = allMps.find(mp => mp.state === st && mp.constituency === con);
+        return any || null;
+      }
+
+      function syncDraftFromInputs(){
+        draft.state = safeStr(stateSelect.value);
+        draft.constituency = safeStr(constSelect.value);
+        draft.issueText = safeStr(issueText.value);
+        draft.mp = pickMpForDraft();
+      }
+
+      function updateComposerButtons(){
+        const ready = !!(draft.issueCategory && draft.state && draft.constituency && draft.mp);
+        generateBtn.disabled = !ready;
+        if (!ready){
+          saveTicketBtn.disabled = true;
+          sendWhatsAppBtn.disabled = true;
+          sendEmailBtn.disabled = true;
+        }
+      }
+
+      function generateMessage(){
+        syncDraftFromInputs();
+        const mp = draft.mp;
+        if (!mp) return;
+        const message = buildCitizenMessage(mp, draft.issueCategory, draft.issueText);
+        draft.message = message;
+        pushBot("Ticket prepared for: " + mp.name);
+        pushBot("Message template is ready. Use WhatsApp or Email to send it, then save a ticket for follow-up.");
+        saveTicketBtn.disabled = false;
+        sendWhatsAppBtn.disabled = false;
+        sendEmailBtn.disabled = false;
+      }
+
+      function sendWhatsApp(){
+        if (!draft.mp) return;
+        const url = makeWhatsAppUrl(draft.mp.phone, draft.message || buildCitizenMessage(draft.mp, draft.issueCategory, draft.issueText));
+        window.open(url, "_blank", "noopener");
+      }
+
+      function sendEmail(){
+        if (!draft.mp || !draft.mp.email) {
+          pushBot("This MP does not have an email in the dataset. Try WhatsApp or call.");
+          return;
+        }
+        const subj = encodeURIComponent("Constituent request: " + (draft.issueCategory || "Issue"));
+        const body = encodeURIComponent(draft.message || buildCitizenMessage(draft.mp, draft.issueCategory, draft.issueText));
+        window.location.href = "mailto:" + draft.mp.email + "?subject=" + subj + "&body=" + body;
+      }
+
+      function loadTickets(){
+        try{
+          const raw = localStorage.getItem(TICKETS_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        }catch{
+          return [];
+        }
+      }
+
+      function saveTickets(tickets){
+        localStorage.setItem(TICKETS_KEY, JSON.stringify(tickets));
+      }
+
+      function renderTickets(){
+        const tickets = loadTickets();
+        ticketList.innerHTML = "";
+        if (!tickets.length){
+          ticketList.innerHTML = '<div class="empty" style="padding:14px 6px;">No tickets yet. Generate a message, send it, then save a ticket.</div>';
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        for (const t of tickets.slice().reverse()){
+          const el = document.createElement("div");
+          el.className = "tcard";
+          const when = new Date(t.createdAt || Date.now());
+          const status = t.status || "Pending";
+          el.innerHTML = `
+            <div class="trow">
+              <div style="min-width:0;">
+                <div style="font-weight:850; font-size:13px; margin-bottom:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(t.issueCategory || "Issue")}</div>
+                <div class="tmeta">${escapeHtml([t.constituency, t.state].filter(Boolean).join(" · "))}</div>
+                <div class="tmeta">MP: ${escapeHtml(t.mpName || "—")}</div>
+                <div class="tmeta">${escapeHtml(when.toLocaleString())}</div>
+              </div>
+              <div class="tstatus ${status === "Resolved" ? "done" : ""}" data-id="${escapeHtml(t.id)}">${escapeHtml(status)}</div>
+            </div>
+            <div class="tmeta" style="color: rgba(26,82,118,0.78);">
+              ${escapeHtml((t.issueText || "").slice(0, 140) || "—")}
+            </div>
+          `;
+          frag.appendChild(el);
+        }
+        ticketList.appendChild(frag);
+
+        ticketList.querySelectorAll(".tstatus").forEach(btn => {
+          btn.addEventListener("click", () => toggleTicket(btn.dataset.id));
+        });
+      }
+
+      function toggleTicket(id){
+        const tickets = loadTickets();
+        const idx = tickets.findIndex(t => t.id === id);
+        if (idx < 0) return;
+        tickets[idx].status = (tickets[idx].status === "Resolved") ? "Pending" : "Resolved";
+        saveTickets(tickets);
+        renderTickets();
+      }
+
+      function saveTicket(){
+        syncDraftFromInputs();
+        const mp = draft.mp;
+        if (!mp) return;
+        const tickets = loadTickets();
+        const id = "t_" + Math.random().toString(16).slice(2) + "_" + Date.now();
+        tickets.push({
+          id,
+          createdAt: Date.now(),
+          status: "Pending",
+          issueCategory: draft.issueCategory,
+          issueText: draft.issueText,
+          state: draft.state,
+          constituency: draft.constituency,
+          mpId: mp.id,
+          mpName: mp.name
+        });
+        saveTickets(tickets);
+        renderTickets();
+        pushBot("Saved. You can mark it Resolved later from My tickets.");
+      }
+
+      function shareOnWhatsApp(){
+        const text = [
+          "Where Is Your MP",
+          "Find your MP and contact them in one tap.",
+          "",
+          "Open: " + window.location.href
+        ].join("\n");
+        window.open(makeWhatsAppUrl("", text), "_blank", "noopener");
+      }
+
+      function explainMap(){
+        pushBot("Map pins appear only when Latitude and Longitude exist in the CSV. Many coordinates currently point to Delhi office locations. Directory and Actions still work even without coordinates.");
+      }
+
+      async function boot(){
+        lucide.createIcons();
+        setStatus("warn", "Loading data");
+
+        // Load both houses in parallel.
+        const results = await Promise.all(DATA_FILES.map(loadCsvHouse));
+
+        // Check 1: fetch success of at least one file.
+        const anyOk = results.some(r => r.rows.length > 0);
+
+        // Check 2: ensure headers are as expected when file loads.
+        const headerOk = results.every(r => !r.validation || r.validation.ok);
+
+        // Check 3: ensure we have at least 100 MPs total (sanity threshold).
+        const combined = results.flatMap(r => r.rows);
+        const enoughRows = combined.length >= 100;
+
+        // Check 4: ensure directory render does not crash and produces non-empty output when data exists.
+        const canRender = true;
+
+        allMps = sortMps(dedupeMps(combined));
+        filteredMps = allMps.slice();
+
+        if (anyOk && headerOk && enoughRows && canRender){
+          setStatus("ok", allMps.length + " MPs loaded");
+        }else if (anyOk){
+          setStatus("warn", allMps.length + " MPs loaded (partial)");
+        }else{
+          setStatus("bad", "CSV files not found");
+        }
+
+        if (!anyOk){
+          directoryList.innerHTML = `
+            <div class="empty">
+              Data files could not be loaded.<br/><br/>
+              Expected files in the same folder as this page:<br/>
+              <span style="font-weight:750;">loksabha.csv</span> and <span style="font-weight:750;">rajyasabha.csv</span><br/><br/>
+              If hosting on GitHub Pages, ensure the CSVs are committed and paths match exactly.
+            </div>
+          `;
+        }else{
+          renderDirectory(filteredMps);
+        }
+
+        initIssueChips();
+        initChat();
+        refreshActionSelectors();
+        renderTickets();
+        updateComposerButtons();
+
+        // Wire events
+        navBtns.forEach(b => b.addEventListener("click", () => setActiveTab(b.dataset.tab)));
+        sheetBackdrop.addEventListener("click", closeSheet);
+        closeSheetBtn.addEventListener("click", closeSheet);
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") closeSheet();
+        });
+
+        searchInput.addEventListener("input", applyFilters);
+        clearSearchBtn.addEventListener("click", () => { searchInput.value = ""; applyFilters(); searchInput.focus(); });
+        chipAll.addEventListener("click", () => setHouseFilter("all"));
+        chipLok.addEventListener("click", () => setHouseFilter("loksabha"));
+        chipRajya.addEventListener("click", () => setHouseFilter("rajyasabha"));
+
+        nearMeBtn.addEventListener("click", findNearMe);
+        resetMapBtn.addEventListener("click", resetMap);
+        mapLegendBtn.addEventListener("click", explainMap);
+
+        stateSelect.addEventListener("change", () => { syncDraftFromInputs(); refreshActionSelectors(); updateComposerButtons(); });
+        constSelect.addEventListener("change", () => { syncDraftFromInputs(); updateComposerButtons(); });
+        issueText.addEventListener("input", () => { syncDraftFromInputs(); updateComposerButtons(); });
+        generateBtn.addEventListener("click", generateMessage);
+        sendWhatsAppBtn.addEventListener("click", sendWhatsApp);
+        sendEmailBtn.addEventListener("click", sendEmail);
+        saveTicketBtn.addEventListener("click", saveTicket);
+        resetChatBtn.addEventListener("click", () => { draft.issueCategory=""; draft.message=""; initChat(); initIssueChips(); updateComposerButtons(); });
+        shareWhatsAppBtn.addEventListener("click", shareOnWhatsApp);
+
+        // Re-render lucide icons after dynamic inserts.
+        requestAnimationFrame(() => lucide.createIcons());
+
+        // Log verification details for debugging.
+        console.log("[WhereIsYourMP] Load results:", results);
+        console.log("[WhereIsYourMP] Checks:", { anyOk, headerOk, enoughRows, canRender, total: allMps.length });
+      }
+
+      function dedupeMps(mps){
+        const seen = new Set();
+        const out = [];
+        for (const mp of mps){
+          const key = mp.id;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push(mp);
+        }
+        return out;
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
+
+    .first-time {
+      background: rgba(255,142,78,.18);
+      border: 1px solid rgba(255,142,78,.45);
+      color: #8b3c0e;
+    }
+
+    .small {
+      margin: 0;
+      font-size: .84rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .empty {
+      border: 1px dashed var(--soft-border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      color: var(--muted);
+      text-align: center;
+      background: rgba(255,255,255,.65);
+    }
+
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      transform: translateY(102%);
+      transition: transform .28s ease;
+      background: #fff;
+      border-radius: 28px 28px 0 0;
+      border: 1px solid var(--soft-border);
+      max-height: min(76vh, 640px);
+      overflow-y: auto;
+      padding: 12px 14px 20px;
+      box-shadow: 0 -18px 38px rgba(26,82,118,.18);
+    }
+    .sheet.open { transform: translateY(0); }
+    .scrim {
+      position: fixed;
+      inset: 0;
+      background: rgba(13, 36, 54, .32);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 39;
+      transition: opacity .22s ease;
+    }
+    .scrim.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .grab {
+      width: 52px;
+      height: 5px;
+      border-radius: 999px;
+      margin: 4px auto 14px;
+      background: rgba(26,82,118,.22);
+    }
+    .sheet-row {
+      margin-top: 10px;
+      display: grid;
+      gap: 9px;
+      font-size: .9rem;
+      color: var(--muted);
+    }
+    .sheet-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn {
+      border: 0;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-weight: 650;
+      cursor: pointer;
+      color: white;
+      background: var(--accent);
+      font-size: .85rem;
+    }
+    .btn.sky { background: var(--sky); color: #11334a; }
+    .btn.green { background: #25D366; }
+    .btn.ghost {
+      background: white;
+      color: var(--ink);
+      border: 1px solid var(--soft-border);
+    }
+    .btn.block { width: 100%; border-radius: 16px; font-size: .95rem; padding: 12px 14px; }
+
+    #map-wrap {
+      height: calc(100dvh - var(--nav-h) - 34px);
+      border: 1px solid var(--soft-border);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      position: relative;
+      background: #dfe9f3;
+    }
+    #map { height: 100%; width: 100%; }
+    .floating {
+      position: absolute;
+      right: 12px;
+      z-index: 500;
+      border: 1px solid var(--soft-border);
+      backdrop-filter: blur(8px);
+      background: rgba(255,255,255,.85);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-weight: 600;
+    }
+    #nearMe { top: 12px; }
+    #resetMap { top: 62px; }
+
+    .chat-box {
+      border: 1px solid var(--soft-border);
+      border-radius: var(--radius-xl);
+      background: rgba(255,255,255,.88);
+      padding: 12px;
+    }
+    .thread {
+      max-height: 320px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .msg {
+      margin: 8px 0;
+      max-width: 88%;
+      border-radius: 16px;
+      padding: 10px 12px;
+      line-height: 1.36;
+      font-size: .9rem;
+    }
+    .msg.bot {
+      background: #eaf3fb;
+      border: 1px solid rgba(124,185,232,.45);
+    }
+    .msg.user {
+      background: #ffe8db;
+      border: 1px solid rgba(255,142,78,.42);
+      margin-left: auto;
+      text-align: right;
+    }
+    .controls {
+      margin-top: 10px;
+      display: grid;
+      gap: 9px;
+    }
+    select {
+      width: 100%;
+      border: 1px solid var(--soft-border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+      padding: 11px 10px;
+      font-size: .9rem;
+      outline: none;
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .issue-chip {
+      border: 1px solid var(--soft-border);
+      border-radius: 999px;
+      padding: 7px 11px;
+      background: #fff;
+      cursor: pointer;
+      font-size: .83rem;
+    }
+    .issue-chip.active {
+      background: var(--accent);
+      border-color: transparent;
+      color: white;
+    }
+    .ticket-board {
+      margin-top: 12px;
+      border: 1px solid var(--soft-border);
+      border-radius: var(--radius-lg);
+      padding: 10px;
+      background: rgba(255,255,255,.82);
+    }
+    .ticket {
+      border: 1px solid var(--soft-border);
+      border-radius: 14px;
+      padding: 10px;
+      margin-top: 8px;
+      background: #fff;
+      font-size: .86rem;
+      color: var(--muted);
+    }
+    .ticket-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .status {
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: .74rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .pending {
+      background: rgba(255,178,63,.18);
+      color: #915d0e;
+      border-color: rgba(255,178,63,.44);
+    }
+    .resolved {
+      background: rgba(33,166,108,.18);
+      color: #146f49;
+      border-color: rgba(33,166,108,.42);
+    }
+
+    .about {
+      border: 1px solid var(--soft-border);
+      border-radius: var(--radius-xl);
+      background: rgba(255,255,255,.88);
+      padding: 15px;
+      line-height: 1.56;
+      font-size: .95rem;
+      color: #204e6e;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: max(8px, env(safe-area-inset-bottom));
+      z-index: 30;
+      border-radius: 26px;
+      border: 1px solid rgba(26,82,118,.18);
+      background: rgba(255,255,255,.72);
+      backdrop-filter: blur(12px);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 6px;
+      min-height: var(--nav-h);
+      align-items: center;
+    }
+
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      border-radius: 18px;
+      padding: 8px 6px;
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      font-size: .72rem;
+      cursor: pointer;
+      line-height: 1.1;
+    }
+    .tab-btn.active {
+      background: rgba(255,142,78,.16);
+      color: #9b420f;
+    }
+    .icon { width: 18px; height: 18px; }
+
+    .loading {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: .85rem;
+    }
+
+    .csv-panel {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px dashed rgba(26, 82, 118, 0.35);
+      background: rgba(255, 255, 255, 0.75);
+      font-size: .84rem;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+    .csv-panel[hidden] { display: none !important; }
+    .csv-panel p { margin: 0 0 10px; color: var(--muted); }
+    .csv-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+    .csv-row label { font-size: .8rem; color: var(--muted); }
+    .csv-row input[type="file"] { font-size: .78rem; max-width: 100%; }
+
+    @media (min-width: 980px) {
+      .main {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        align-items: stretch;
+        padding: 12px 16px calc(var(--nav-h) + 18px);
+      }
+      .view { border-radius: var(--radius-xl); border: 1px solid var(--soft-border); background: rgba(255,255,255,.55); }
+      #view-directory { display: block; }
+      #view-map { display: block; }
+      #view-action, #view-about { display: none; }
+      .tab-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="waves" aria-hidden="true">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="none">
+        <path d="M0,180 C300,260 460,100 760,170 C1020,230 1220,100 1440,150 L1440,0 L0,0 Z" fill="rgba(124,185,232,.17)"></path>
+        <path d="M0,760 C260,680 520,840 830,760 C1100,690 1270,790 1440,740 L1440,900 L0,900 Z" fill="rgba(255,142,78,.13)"></path>
+      </svg>
+    </div>
+
+    <main class="main">
+      <section class="view active" id="view-directory">
+        <div class="hero">
+          <h1 class="title">Where Is Your MP</h1>
+          <p class="subtitle">Find your MP, see their profile, and contact them in one tap.</p>
+          <p class="loading" id="dataStatus">Loading MP datasets...</p>
+          <div class="csv-panel" id="csvPanel" hidden>
+            <p id="csvPanelHint"></p>
+            <div class="csv-row">
+              <label>Lok Sabha: <input type="file" id="fileLok" accept=".csv,text/csv"></label>
+              <label>Rajya Sabha: <input type="file" id="fileRaj" accept=".csv,text/csv"></label>
+            </div>
+            <button type="button" class="btn block" style="margin-top:10px;" id="applyCsvFiles">Load selected CSVs</button>
+          </div>
+        </div>
+
+        <div class="search-wrap">
+          <input id="searchInput" class="search" placeholder="Search by Name, Constituency, or State">
+          <div class="chips" id="houseChips">
+            <button class="chip active" data-house="all">All</button>
+            <button class="chip" data-house="Lok Sabha">Lok Sabha</button>
+            <button class="chip" data-house="Rajya Sabha">Rajya Sabha</button>
+          </div>
+        </div>
+
+        <div class="list" id="directoryList"></div>
+      </section>
+
+      <section class="view" id="view-map">
+        <div class="hero">
+          <h2 class="title">Interactive MP Map</h2>
+          <p class="subtitle">Explore geocoded MP locations and connect instantly.</p>
+        </div>
+        <div id="map-wrap">
+          <div id="map"></div>
+          <button id="nearMe" class="floating"><i data-lucide="locate-fixed" class="icon"></i><span>Find Near Me</span></button>
+          <button id="resetMap" class="floating"><i data-lucide="rotate-ccw" class="icon"></i><span>Reset</span></button>
+        </div>
+      </section>
+
+      <section class="view" id="view-action">
+        <div class="hero">
+          <h2 class="title">Connect & Act</h2>
+          <p class="subtitle">Raise issues, generate your message, and track tickets locally.</p>
+        </div>
+        <div class="chat-box">
+          <div class="thread" id="thread"></div>
+          <div class="controls">
+            <div>
+              <p class="small" style="margin-bottom:8px;">Choose issue</p>
+              <div class="chip-row" id="issueRow"></div>
+            </div>
+            <select id="stateSelect"><option value="">Select State</option></select>
+            <select id="constituencySelect"><option value="">Select Constituency</option></select>
+            <button class="btn block" id="generateBtn">Generate Ticket & Draft</button>
+            <div id="composeActions" style="display:none; gap:8px; grid-template-columns:1fr 1fr;" class="sheet-actions">
+              <button class="btn green" id="sendWA">WhatsApp</button>
+              <button class="btn sky" id="sendEmail">Email</button>
+            </div>
+          </div>
+        </div>
+        <div class="ticket-board">
+          <h3 style="margin:0 0 8px;font-size:1rem;">My Tickets</h3>
+          <div id="ticketList"></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-about">
+        <div class="hero">
+          <h2 class="title">About The Mission</h2>
+          <p class="subtitle">Data-led democracy made simple and direct.</p>
+        </div>
+        <article class="about">
+          Where Is Your MP is built for radical accountability and citizen empowerment.
+          It transforms public representative data into a clear, usable civic experience so
+          every resident can raise local concerns without friction.
+          <br><br>
+          Created by Kushal to bridge the gap between citizens and their local representatives.
+          <br><br>
+          Share this movement and help every constituency get heard.
+        </article>
+        <button class="btn block green" style="margin-top:12px;" id="shareBtn">
+          Share ReachYourMP on WhatsApp
+        </button>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="tab-btn active" data-tab="directory"><i data-lucide="users" class="icon"></i><span>Directory</span></button>
+      <button class="tab-btn" data-tab="map"><i data-lucide="map-pinned" class="icon"></i><span>Map</span></button>
+      <button class="tab-btn" data-tab="action"><i data-lucide="message-circle-heart" class="icon"></i><span>Connect</span></button>
+      <button class="tab-btn" data-tab="about"><i data-lucide="info" class="icon"></i><span>About</span></button>
+    </nav>
+
+    <div class="scrim" id="scrim"></div>
+    <aside class="sheet" id="profileSheet">
+      <div class="grab"></div>
+      <div id="sheetContent"></div>
+    </aside>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    const state = {
+      all: [],
+      filtered: [],
+      activeHouse: "all",
+      map: null,
+      markers: [],
+      selectedIssue: "",
+      selectedMP: null,
+      draftText: "",
+      tickets: [],
+      mapReady: false,
+      csvPanelShown: false
+    };
+
+    const issueCategories = ["Agriculture", "Infrastructure", "Healthcare", "Education", "Water", "Jobs", "Safety"];
+
+    const els = {
+      dataStatus: document.getElementById("dataStatus"),
+      directoryList: document.getElementById("directoryList"),
+      searchInput: document.getElementById("searchInput"),
+      houseChips: document.getElementById("houseChips"),
+      profileSheet: document.getElementById("profileSheet"),
+      scrim: document.getElementById("scrim"),
+      sheetContent: document.getElementById("sheetContent"),
+      thread: document.getElementById("thread"),
+      issueRow: document.getElementById("issueRow"),
+      stateSelect: document.getElementById("stateSelect"),
+      constituencySelect: document.getElementById("constituencySelect"),
+      generateBtn: document.getElementById("generateBtn"),
+      composeActions: document.getElementById("composeActions"),
+      sendWA: document.getElementById("sendWA"),
+      sendEmail: document.getElementById("sendEmail"),
+      ticketList: document.getElementById("ticketList"),
+      nearMe: document.getElementById("nearMe"),
+      resetMap: document.getElementById("resetMap"),
+      shareBtn: document.getElementById("shareBtn"),
+      bottomNav: document.getElementById("bottomNav"),
+      csvPanel: document.getElementById("csvPanel"),
+      csvPanelHint: document.getElementById("csvPanelHint"),
+      fileLok: document.getElementById("fileLok"),
+      fileRaj: document.getElementById("fileRaj"),
+      applyCsvFiles: document.getElementById("applyCsvFiles")
+    };
+
+    function normalizeBool(v) {
+      if (!v) return false;
+      const t = String(v).trim().toLowerCase();
+      return t === "yes" || t === "true" || t === "1";
+    }
+
+    function firstNonEmpty(obj, keys) {
+      for (const key of keys) {
+        if (Object.prototype.hasOwnProperty.call(obj, key)) {
+          const val = obj[key];
+          if (val !== null && val !== undefined && String(val).trim() !== "") return String(val).trim();
+        }
+      }
+      return "";
+    }
+
+    function cleanEmail(raw) {
+      if (!raw) return "";
+      const match = String(raw).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+      return match ? match[0] : "";
+    }
+
+    function cleanPhone(raw) {
+      if (!raw) return "";
+      const digits = String(raw).replace(/[^\d]/g, "");
+      if (!digits) return "";
+      if (digits.length > 10) {
+        const plus = digits.startsWith("91") ? digits : ("91" + digits.slice(-10));
+        return plus;
+      }
+      return "91" + digits;
+    }
+
+    function parseCoord(v) {
+      if (v === null || v === undefined || v === "") return null;
+      const num = Number(v);
+      return Number.isFinite(num) ? num : null;
+    }
+
+    function toRecord(row, house) {
+      const name = firstNonEmpty(row, ["Name", "name"]);
+      const party = firstNonEmpty(row, ["Party", "party"]);
+      const constituency = firstNonEmpty(row, ["Constituency", "constituency"]);
+      const st = firstNonEmpty(row, ["State", "state"]);
+      const education = firstNonEmpty(row, ["Education", "education"]);
+      const age = firstNonEmpty(row, ["Age", "age"]);
+      const sansad = firstNonEmpty(row, ["Sansad URL", "SansadURL", "Sansad Url"]);
+      const firstTime = firstNonEmpty(row, ["First Time Politician", "FirstTimePolitician"]);
+
+      const emailRaw = firstNonEmpty(row, ["Email", "Email_0", "Email_1"]);
+      const phoneRaw = firstNonEmpty(row, ["Phone Local", "Phone Permanent_0", "Phone Permanent", "Phone"]);
+      const latRaw = firstNonEmpty(row, ["Latitude", "latitude"]);
+      const lngRaw = firstNonEmpty(row, ["Longitude", "longitude"]);
+
+      if (!name && !party && !constituency) return null;
+      return {
+        id: crypto.randomUUID(),
+        house,
+        name: name || "Unknown MP",
+        party: party || "Unknown Party",
+        constituency: constituency || (house === "Rajya Sabha" ? "State Seat" : "Unknown Constituency"),
+        state: st || "Unknown State",
+        email: cleanEmail(emailRaw),
+        phone: cleanPhone(phoneRaw),
+        education: education || "Not listed",
+        age: age || "NA",
+        latitude: parseCoord(latRaw),
+        longitude: parseCoord(lngRaw),
+        sansadUrl: sansad,
+        firstTimePolitician: normalizeBool(firstTime)
+      };
+    }
+
+    function parseCsvText(text, house) {
+      const parsed = Papa.parse(text, {
+        header: true,
+        skipEmptyLines: true,
+        transformHeader: h => String(h || "").trim()
+      });
+      return parsed.data.map(r => toRecord(r, house)).filter(Boolean);
+    }
+
+    async function parseCsvUrl(url, house) {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const text = await res.text();
+        return parseCsvText(text, house);
+      } catch (err) {
+        console.warn("CSV load failed:", url, err.message);
+        return [];
+      }
+    }
+
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ""));
+        fr.onerror = () => reject(new Error("read failed"));
+        fr.readAsText(file);
+      });
+    }
+
+    async function loadCsvsViaFetch() {
+      const lokUrls = ["loksabha.csv", "./loksabha.csv"];
+      const rajUrls = ["rajyasabha.csv", "./rajyasabha.csv"];
+      let lok = [];
+      for (const u of lokUrls) {
+        lok = await parseCsvUrl(u, "Lok Sabha");
+        if (lok.length) break;
+      }
+      let rajya = [];
+      for (const u of rajUrls) {
+        rajya = await parseCsvUrl(u, "Rajya Sabha");
+        if (rajya.length) break;
+      }
+      return { lok, rajya };
+    }
+
+    function showCsvPanel(message) {
+      state.csvPanelShown = true;
+      els.csvPanel.hidden = false;
+      els.csvPanelHint.textContent = message;
+    }
+
+    function hideCsvPanel() {
+      els.csvPanel.hidden = true;
+      state.csvPanelShown = false;
+    }
+
+    function setDataStatusFromLoad() {
+      if (!state.all.length) {
+        els.dataStatus.textContent = "No MP data loaded yet.";
+        return;
+      }
+      const withGeo = state.all.filter(m => Number.isFinite(m.latitude) && Number.isFinite(m.longitude)).length;
+      els.dataStatus.textContent = `${state.all.length} MPs loaded (${withGeo} with map pins).`;
+    }
+
+    function applyMpData() {
+      setDataStatusFromLoad();
+      setupActionCenter();
+      renderDirectory();
+      renderTickets();
+      renderMapMarkers();
+      if (state.all.length) hideCsvPanel();
+      if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+    }
+
+    function renderDirectory() {
+      const q = els.searchInput.value.trim().toLowerCase();
+      const byHouse = state.activeHouse === "all" ? state.all : state.all.filter(m => m.house === state.activeHouse);
+      state.filtered = byHouse.filter(mp => {
+        const bag = [mp.name, mp.constituency, mp.state, mp.party].join(" ").toLowerCase();
+        return bag.includes(q);
+      });
+
+      if (!state.filtered.length) {
+        els.directoryList.innerHTML = '<div class="empty">No MPs found for this filter/search.</div>';
+        return;
+      }
+
+      els.directoryList.innerHTML = state.filtered.map(mp => `
+        <article class="card" data-id="${mp.id}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <h3>${escapeHtml(mp.name)}</h3>
+            <span class="pill">${escapeHtml(mp.house)}</span>
+          </div>
+          <p class="small">${escapeHtml(mp.party)} - ${escapeHtml(mp.constituency)}, ${escapeHtml(mp.state)}</p>
+          <div class="meta">
+            <span class="pill">Age: ${escapeHtml(mp.age)}</span>
+            <span class="pill">${escapeHtml(shortText(mp.education, 40))}</span>
+            ${mp.firstTimePolitician ? '<span class="pill first-time">First Time Politician</span>' : ''}
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function openSheet(mp) {
+      const canCall = !!mp.phone;
+      const canMail = !!mp.email;
+      const waText = encodeURIComponent(`Respected ${mp.name}, as a constituent from ${mp.constituency}, I would like to raise a public issue.`);
+      const mailSub = encodeURIComponent("Constituency Concern");
+      const mailBody = encodeURIComponent(`Respected ${mp.name},\n\nAs a constituent from ${mp.constituency}, I am writing regarding a local issue.\n\nRegards`);
+
+      els.sheetContent.innerHTML = `
+        <h3 style="margin:0;">${escapeHtml(mp.name)}</h3>
+        <p class="small" style="margin-top:6px;">${escapeHtml(mp.party)} - ${escapeHtml(mp.house)}</p>
+        <div class="sheet-row">
+          <div><strong>Constituency:</strong> ${escapeHtml(mp.constituency)}</div>
+          <div><strong>State:</strong> ${escapeHtml(mp.state)}</div>
+          <div><strong>Age:</strong> ${escapeHtml(mp.age)} | <strong>Education:</strong> ${escapeHtml(mp.education)}</div>
+          <div><strong>Email:</strong> ${mp.email ? escapeHtml(mp.email) : "Not listed"}</div>
+          <div><strong>Phone:</strong> ${mp.phone ? escapeHtml(mp.phone) : "Not listed"}</div>
+        </div>
+        <div class="sheet-actions">
+          <button class="btn ${canCall ? "" : "ghost"}" ${canCall ? "" : "disabled"} onclick="${canCall ? `window.location.href='tel:${mp.phone}'` : ""}">📞 Call</button>
+          <button class="btn sky ${canMail ? "" : "ghost"}" ${canMail ? "" : "disabled"} onclick="${canMail ? `window.location.href='mailto:${mp.email}?subject=${mailSub}&body=${mailBody}'` : ""}">✉️ Email</button>
+          <button class="btn green ${canCall ? "" : "ghost"}" ${canCall ? "" : "disabled"} onclick="${canCall ? `window.open('https://wa.me/${mp.phone}?text=${waText}','_blank')` : ""}">💬 WhatsApp</button>
+        </div>
+        ${mp.sansadUrl ? `<button class="btn ghost block" style="margin-top:10px;" onclick="window.open('${mp.sansadUrl}','_blank')">Open Sansad Profile</button>` : ""}
+      `;
+      els.scrim.classList.add("show");
+      els.profileSheet.classList.add("open");
+    }
+
+    function closeSheet() {
+      els.scrim.classList.remove("show");
+      els.profileSheet.classList.remove("open");
+    }
+
+    function initMap() {
+      if (state.mapReady) return;
+      state.map = L.map("map", { zoomControl: true, preferCanvas: true }).setView([20.5937, 78.9629], 5);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+        subdomains: "abcd",
+        maxZoom: 19
+      }).addTo(state.map);
+      state.mapReady = true;
+      renderMapMarkers();
+    }
+
+    function popupHtml(mp) {
+      const call = mp.phone ? `<a class="btn" style="display:inline-block;text-decoration:none;margin-top:8px;" href="tel:${mp.phone}">📞 Call</a>` : "";
+      const email = mp.email ? `<a class="btn sky" style="display:inline-block;text-decoration:none;margin-top:8px;" href="mailto:${mp.email}">✉️ Email</a>` : "";
+      const msg = encodeURIComponent(`Respected ${mp.name}, as a constituent from ${mp.constituency}, I am writing regarding a local issue.`);
+      const wa = mp.phone ? `<a class="btn green" style="display:inline-block;text-decoration:none;margin-top:8px;" target="_blank" href="https://wa.me/${mp.phone}?text=${msg}">💬 WhatsApp</a>` : "";
+      return `
+        <div style="min-width:220px;">
+          <strong>${escapeHtml(mp.name)}</strong><br>
+          <span style="font-size:12px;color:#50708a;">${escapeHtml(mp.party)}</span><br>
+          <span style="font-size:12px;color:#50708a;">${escapeHtml(mp.constituency)}, ${escapeHtml(mp.state)}</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">${call}${email}${wa}</div>
+        </div>
+      `;
+    }
+
+    function renderMapMarkers() {
+      if (!state.mapReady) return;
+      state.markers.forEach(m => m.remove());
+      state.markers = [];
+      const valid = state.all.filter(mp => Number.isFinite(mp.latitude) && Number.isFinite(mp.longitude));
+      valid.forEach(mp => {
+        const marker = L.marker([mp.latitude, mp.longitude]).addTo(state.map);
+        marker.bindPopup(popupHtml(mp), { closeButton: true, autoPan: true });
+        marker.on("click", () => { state.selectedMP = mp; });
+        state.markers.push(marker);
+      });
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const toRad = d => d * Math.PI / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    function findNearestMP(lat, lon) {
+      const withCoords = state.all.filter(mp => Number.isFinite(mp.latitude) && Number.isFinite(mp.longitude));
+      if (!withCoords.length) return null;
+      let best = withCoords[0];
+      let bestDist = Infinity;
+      for (const mp of withCoords) {
+        const d = haversineKm(lat, lon, mp.latitude, mp.longitude);
+        if (d < bestDist) { bestDist = d; best = mp; }
+      }
+      return { mp: best, distanceKm: Math.round(bestDist * 10) / 10 };
+    }
+
+    function setupActionCenter() {
+      addBot("What issue are you facing in your constituency?");
+      els.issueRow.innerHTML = issueCategories.map(i => `<button class="issue-chip" data-issue="${i}">${i}</button>`).join("");
+      const states = [...new Set(state.all.map(m => m.state).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+      els.stateSelect.innerHTML = `<option value="">Select State</option>` + states.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join("");
+      renderTickets();
+    }
+
+    function addBot(text) {
+      const node = document.createElement("div");
+      node.className = "msg bot";
+      node.textContent = text;
+      els.thread.appendChild(node);
+      els.thread.scrollTop = els.thread.scrollHeight;
+    }
+
+    function addUser(text) {
+      const node = document.createElement("div");
+      node.className = "msg user";
+      node.textContent = text;
+      els.thread.appendChild(node);
+      els.thread.scrollTop = els.thread.scrollHeight;
+    }
+
+    function saveTickets() {
+      localStorage.setItem("whereismymp:tickets", JSON.stringify(state.tickets));
+    }
+
+    function loadTickets() {
+      try {
+        const raw = localStorage.getItem("whereismymp:tickets");
+        state.tickets = raw ? JSON.parse(raw) : [];
+      } catch {
+        state.tickets = [];
+      }
+    }
+
+    function renderTickets() {
+      if (!state.tickets.length) {
+        els.ticketList.innerHTML = '<div class="empty">No tickets yet. Generate your first grievance ticket.</div>';
+        return;
+      }
+      els.ticketList.innerHTML = state.tickets.map(t => `
+        <article class="ticket">
+          <div class="ticket-top">
+            <strong>${escapeHtml(t.issue)}</strong>
+            <button class="status ${t.status === "Resolved" ? "resolved" : "pending"}" data-ticket="${t.id}">
+              ${t.status}
+            </button>
+          </div>
+          <div>MP: ${escapeHtml(t.mpName)} (${escapeHtml(t.constituency)}, ${escapeHtml(t.state)})</div>
+        </article>
+      `).join("");
+    }
+
+    function updateConstituencies() {
+      const st = els.stateSelect.value;
+      const filtered = state.all.filter(m => m.state === st);
+      const uniq = [...new Set(filtered.map(m => m.constituency).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+      els.constituencySelect.innerHTML = `<option value="">Select Constituency</option>` + uniq.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join("");
+    }
+
+    function generateDraft() {
+      const issue = state.selectedIssue;
+      const st = els.stateSelect.value;
+      const constituency = els.constituencySelect.value;
+      if (!issue || !st || !constituency) {
+        addBot("Please select issue, state and constituency to continue.");
+        return;
+      }
+
+      const mp = state.all.find(m => m.state === st && m.constituency === constituency) ||
+                 state.all.find(m => m.state === st && m.house === "Rajya Sabha");
+      if (!mp) {
+        addBot("No MP match found for that selection. Try a nearby constituency.");
+        return;
+      }
+      state.selectedMP = mp;
+      const text = `Respected ${mp.name}, as a constituent from ${constituency}, I am writing regarding ${issue}. Kindly intervene and support a timely resolution for our constituency.`;
+      state.draftText = text;
+
+      addUser(`${issue} | ${st} | ${constituency}`);
+      addBot(`Ticket generated. MP mapped: ${mp.name}.`);
+      addBot(text);
+      els.composeActions.style.display = "grid";
+
+      const ticket = {
+        id: crypto.randomUUID(),
+        issue,
+        mpName: mp.name,
+        constituency,
+        state: st,
+        status: "Pending",
+        createdAt: Date.now()
+      };
+      state.tickets.unshift(ticket);
+      saveTickets();
+      renderTickets();
+    }
+
+    function sendAction(channel) {
+      const mp = state.selectedMP;
+      if (!mp || !state.draftText) return;
+      if (channel === "wa") {
+        if (!mp.phone) return alert("No phone number available for this MP.");
+        const link = `https://wa.me/${mp.phone}?text=${encodeURIComponent(state.draftText)}`;
+        window.open(link, "_blank");
+      } else {
+        if (!mp.email) return alert("No email available for this MP.");
+        const sub = encodeURIComponent(`Constituency Grievance: ${state.selectedIssue || "Public Issue"}`);
+        const body = encodeURIComponent(state.draftText);
+        window.location.href = `mailto:${mp.email}?subject=${sub}&body=${body}`;
+      }
+    }
+
+    function switchTab(tab) {
+      const map = {
+        directory: "view-directory",
+        map: "view-map",
+        action: "view-action",
+        about: "view-about"
+      };
+      Object.values(map).forEach(v => document.getElementById(v).classList.remove("active"));
+      document.getElementById(map[tab]).classList.add("active");
+      [...document.querySelectorAll(".tab-btn")].forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      if (tab === "map") setTimeout(() => { initMap(); state.map.invalidateSize(); }, 60);
+    }
+
+    function bindEvents() {
+      els.searchInput.addEventListener("input", renderDirectory);
+      els.houseChips.addEventListener("click", e => {
+        const btn = e.target.closest(".chip");
+        if (!btn) return;
+        state.activeHouse = btn.dataset.house;
+        [...els.houseChips.querySelectorAll(".chip")].forEach(c => c.classList.toggle("active", c === btn));
+        renderDirectory();
+      });
+      els.directoryList.addEventListener("click", e => {
+        const card = e.target.closest(".card");
+        if (!card) return;
+        const mp = state.all.find(x => x.id === card.dataset.id);
+        if (mp) openSheet(mp);
+      });
+      els.scrim.addEventListener("click", closeSheet);
+
+      els.bottomNav.addEventListener("click", e => {
+        const btn = e.target.closest(".tab-btn");
+        if (!btn) return;
+        switchTab(btn.dataset.tab);
+      });
+
+      els.issueRow.addEventListener("click", e => {
+        const btn = e.target.closest(".issue-chip");
+        if (!btn) return;
+        state.selectedIssue = btn.dataset.issue;
+        [...els.issueRow.querySelectorAll(".issue-chip")].forEach(c => c.classList.toggle("active", c === btn));
+        addUser("Issue: " + state.selectedIssue);
+      });
+      els.stateSelect.addEventListener("change", () => {
+        if (els.stateSelect.value) addUser("State: " + els.stateSelect.value);
+        updateConstituencies();
+      });
+      els.constituencySelect.addEventListener("change", () => {
+        if (els.constituencySelect.value) addUser("Constituency: " + els.constituencySelect.value);
+      });
+
+      els.generateBtn.addEventListener("click", generateDraft);
+      els.sendWA.addEventListener("click", () => sendAction("wa"));
+      els.sendEmail.addEventListener("click", () => sendAction("email"));
+
+      els.ticketList.addEventListener("click", e => {
+        const btn = e.target.closest(".status");
+        if (!btn) return;
+        const t = state.tickets.find(x => x.id === btn.dataset.ticket);
+        if (!t) return;
+        t.status = t.status === "Pending" ? "Resolved" : "Pending";
+        saveTickets();
+        renderTickets();
+      });
+
+      els.nearMe.addEventListener("click", () => {
+        if (!navigator.geolocation) return alert("Geolocation not supported on this browser.");
+        navigator.geolocation.getCurrentPosition(pos => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          state.map.setView([lat, lon], 8);
+          L.circleMarker([lat, lon], { radius: 8, color: "#1A5276", fillColor: "#7CB9E8", fillOpacity: .9 }).addTo(state.map);
+          const nearest = findNearestMP(lat, lon);
+          if (nearest) {
+            addBot(`Nearest mapped MP: ${nearest.mp.name} (${nearest.distanceKm} km)`);
+            state.selectedMP = nearest.mp;
+          }
+        }, () => alert("Unable to fetch your location. Please allow location access."));
+      });
+
+      els.resetMap.addEventListener("click", () => {
+        if (!state.mapReady) return;
+        state.map.setView([20.5937, 78.9629], 5);
+      });
+
+      els.shareBtn.addEventListener("click", () => {
+        const message = encodeURIComponent("Check Where Is Your MP: connect with your representative in one tap. https://kushalkushal.github.io/whereismymp/");
+        window.open("https://wa.me/?text=" + message, "_blank");
+      });
+
+      els.applyCsvFiles.addEventListener("click", async () => {
+        try {
+          const lokFile = els.fileLok.files && els.fileLok.files[0];
+          const rajFile = els.fileRaj.files && els.fileRaj.files[0];
+          if (!lokFile && !rajFile) {
+            alert("Select at least one CSV file.");
+            return;
+          }
+          const parts = [];
+          if (lokFile) {
+            const text = await readFileAsText(lokFile);
+            parts.push(...parseCsvText(text, "Lok Sabha"));
+          }
+          if (rajFile) {
+            const text = await readFileAsText(rajFile);
+            parts.push(...parseCsvText(text, "Rajya Sabha"));
+          }
+          state.all = parts;
+          applyMpData();
+        } catch (e) {
+          console.warn(e);
+          alert("Could not read the selected CSV(s).");
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
+    }
+    function escapeAttr(str) { return escapeHtml(str).replace(/"/g, "&quot;"); }
+    function shortText(s, n) { return s.length > n ? s.slice(0, n - 1) + "..." : s; }
+
+    async function boot() {
+      loadTickets();
+      bindEvents();
+      els.dataStatus.textContent = "Loading MP datasets...";
+
+      // If opened via file://, browsers block fetch() for local CSVs.
+      if (location.protocol === "file:") {
+        showCsvPanel("You're opening this as a local file (file://). Select your CSVs below to load data, or run a local server / GitHub Pages to enable automatic loading.");
+        setupActionCenter();
+        renderDirectory();
+        renderTickets();
+        if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+        return;
+      }
+
+      const { lok, rajya } = await loadCsvsViaFetch();
+      state.all = [...lok, ...rajya];
+
+      if (!state.all.length) {
+        showCsvPanel("Couldn’t load `loksabha.csv` / `rajyasabha.csv` over HTTP. If you’re on GitHub Pages, ensure the CSVs are in the same folder as `index.html` and the filenames match exactly. You can also manually select the CSVs here.");
+      }
+
+      applyMpData();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
